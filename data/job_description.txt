@@ -1,0 +1,3 @@
+We are looking for a Data Analyst with strong skills in Python, SQL, and Machine Learning.
+The candidate should have experience in data analysis, visualization, pandas, numpy, and statistics.
+Knowledge of Excel, Power BI, and communication skills is a plus.

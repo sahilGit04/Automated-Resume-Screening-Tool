@@ -1,0 +1,182 @@
+import os
+os.environ["TRANSFORMERS_NO_TORCHVISION"] = "1"
+
+import streamlit as st
+import pandas as pd
+import requests
+
+st.set_page_config(page_title="Automated Resume Screening", layout="wide")
+
+# -------- SESSION STATE --------
+if "results" not in st.session_state:
+    st.session_state.results = None
+
+# -------- SIDEBAR --------
+st.sidebar.title("⚙️ ATS Control Panel")
+
+page = st.sidebar.radio("Navigation", ["Dashboard", "Insights", "About"])
+
+jd = st.sidebar.text_area("📄 Job Description", height=200)
+threshold = st.sidebar.slider("🎯 Shortlist Threshold", 0.0, 1.0, 0.5)
+
+uploaded_files = st.sidebar.file_uploader(
+    "📂 Upload Resumes",
+    accept_multiple_files=True,
+    type=["pdf", "docx"]
+)
+
+run = st.sidebar.button("🚀 Run Screening")
+
+# -------- API CALL --------
+if run:
+    if not jd or not uploaded_files:
+        st.sidebar.warning("Provide JD and resumes")
+    else:
+        files = [
+            ("files", (file.name, file.getvalue(), file.type))
+            for file in uploaded_files
+        ]
+
+        try:
+            response = requests.post(
+                "http://127.0.0.1:8000/rank",
+                files=files,
+                data={"jd": jd, "threshold": threshold}
+            )
+
+            if response.status_code != 200:
+                st.sidebar.error("API Error")
+                st.stop()
+
+            data = response.json()
+
+            if "error" in data:
+                st.sidebar.error(data["error"])
+                st.stop()
+
+            st.session_state.results = pd.DataFrame(data["results"])
+
+        except Exception as e:
+            st.sidebar.error(f"Request failed: {e}")
+            st.stop()
+
+# -------- DASHBOARD --------
+if page == "Dashboard":
+
+    st.title("📊 Automated Resume Screening")
+
+    if st.session_state.results is None:
+        st.info("Upload resumes and run screening from sidebar")
+        st.stop()
+
+    df = st.session_state.results.copy()
+
+    # -------- KPI CARDS --------
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Total Candidates", len(df))
+    col2.metric("Shortlisted", len(df[df["Decision"] == "Shortlisted"]))
+    col3.metric("Avg Score", round(df["Score"].mean(), 2))
+
+    # -------- TABLE --------
+    st.subheader("📋 Candidate Ranking")
+
+    st.dataframe(
+        df[[
+            "Resume", "Score", "Decision",
+            "Skill Match %", "Experience",
+            "Confidence"
+        ]],
+        width="stretch"
+    )
+
+    # -------- FILTER --------
+    st.subheader("🔍 Filter")
+
+    decision_filter = st.selectbox("Decision", ["All", "Shortlisted", "Rejected"])
+
+    filtered_df = df.copy()
+    if decision_filter != "All":
+        filtered_df = df[df["Decision"] == decision_filter]
+
+    # -------- CHARTS --------
+    col1, col2 = st.columns(2)
+
+    col1.subheader("📈 Score Distribution")
+    col1.bar_chart(filtered_df.set_index("Resume")["Score"])
+
+    col2.subheader("📊 Skill Match %")
+    col2.bar_chart(filtered_df.set_index("Resume")["Skill Match %"])
+
+    # -------- TOP --------
+    st.subheader("🏆 Top Candidates")
+    st.dataframe(filtered_df.sort_values(by="Score", ascending=False).head(3))
+
+# -------- INSIGHTS --------
+elif page == "Insights":
+
+    st.title("🧠 Candidate Insights")
+
+    if st.session_state.results is None:
+        st.info("Run screening first")
+        st.stop()
+
+    df = st.session_state.results.copy()
+
+    selected = st.selectbox("Select Candidate", df["Resume"])
+    row = df[df["Resume"] == selected].iloc[0]
+
+    col1, col2 = st.columns([1, 2])
+
+    # -------- LEFT: SCORE CARD --------
+    with col1:
+        st.metric("Score", row["Score"])
+        st.metric("Confidence", row["Confidence"])
+
+        if row["Decision"] == "Shortlisted":
+            st.success("✅ Shortlisted")
+        else:
+            st.error("❌ Rejected")
+
+    # -------- RIGHT: DETAILS --------
+    with col2:
+        st.subheader("📄 Analysis")
+
+    reason = row.get("Reason", "No explanation available")
+    matched = row.get("Matched Skills", "Not detected")
+    missing = row.get("Missing Skills", "Not detected")
+
+    st.markdown(f"""
+       ### 🧠 Reason
+           {reason}
+
+### ✅ Matched Skills
+        {matched}
+
+### ❌ Missing Skills
+          {missing}
+""")
+# -------- ABOUT --------
+else:
+    st.title("ℹ️ About This System")
+
+    st.markdown("""
+### 🚀 AI Resume Screening System
+
+This system uses:
+- **TF-IDF + BERT embeddings**
+- **Skill-based matching**
+- **Experience scoring**
+- **Explainable AI layer**
+
+### 🎯 Features
+- Candidate ranking
+- Skill gap analysis
+- Confidence scoring
+- Recruiter-friendly dashboard
+
+### 🧠 Built For
+- Automated Hiring
+- Resume Filtering
+- Talent Screening
+""")
