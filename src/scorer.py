@@ -4,7 +4,8 @@ import numpy as np
 from collections import Counter
 
 from src.semantic import bert_similarity
-from src.processor import extract_skills, extract_experience
+from src.processor import extract_skills, extract_experience, SKILLS_DB
+from src.analyzer import understand_jd
 
 
 # -------- TF-IDF --------
@@ -34,16 +35,27 @@ def normalize(scores):
     return 0.6 * mm + 0.4 * z
 
 
-# -------- SKILL IMPORTANCE --------
-def compute_skill_weights(jd_text, jd_skills):
+# -------- SKILL IMPORTANCE & JD AWARENESS --------
+def compute_skill_weights(jd_text, jd_skills, must_have=None, nice_to_have=None):
     words = jd_text.split()
     freq = Counter(words)
+
+    must_have_set = set(m.lower() for m in (must_have or []))
+    nice_to_have_set = set(n.lower() for n in (nice_to_have or []))
 
     weights = {}
     for skill in jd_skills:
         base = 1 + len(skill.split()) * 0.2
         freq_boost = 1 + (freq.get(skill.split()[0], 0) * 0.1)
-        weights[skill] = base * freq_boost
+
+        # Must-have skills get higher priority weight multiplier
+        priority_multiplier = 1.0
+        if skill.lower() in must_have_set:
+            priority_multiplier = 2.0
+        elif skill.lower() in nice_to_have_set:
+            priority_multiplier = 1.2
+
+        weights[skill] = base * freq_boost * priority_multiplier
 
     return weights
 
@@ -61,7 +73,7 @@ def section_score(text):
 
 
 # -------- MAIN --------
-def score_resumes(names, resumes, jd, top_n=3):
+def score_resumes(names, resumes, jd, threshold=0.5, use_ai_jd=True):
 
     if not names:
         return []
@@ -69,8 +81,21 @@ def score_resumes(names, resumes, jd, top_n=3):
     tfidf_scores = tfidf_similarity(resumes, jd)
     bert_scores = bert_similarity(resumes, jd)
 
-    jd_skills = extract_skills(jd)
-    skill_weights = compute_skill_weights(jd, jd_skills)
+    # JD Understanding (AI-powered or baseline fallback)
+    must_have = []
+    nice_to_have = []
+    if use_ai_jd:
+        try:
+            jd_reqs = understand_jd(jd)
+            must_have = jd_reqs.must_have_skills
+            nice_to_have = jd_reqs.nice_to_have_skills
+            jd_skills = list(set([s.lower() for s in must_have + nice_to_have] + extract_skills(jd)))
+        except Exception:
+            jd_skills = extract_skills(jd)
+    else:
+        jd_skills = extract_skills(jd)
+
+    skill_weights = compute_skill_weights(jd, jd_skills, must_have, nice_to_have)
 
     raw_scores = []
     meta = []
@@ -85,9 +110,9 @@ def score_resumes(names, resumes, jd, top_n=3):
         missing = list(set(jd_skills) - set(res_skills))
 
         if jd_skills:
-            weighted_match = sum(skill_weights[s] for s in matched)
-            total_weight = sum(skill_weights.values())
-            skill_score = weighted_match / total_weight
+            weighted_match = sum(skill_weights.get(s, 1.0) for s in matched)
+            total_weight = sum(skill_weights.values()) if skill_weights else 1.0
+            skill_score = weighted_match / total_weight if total_weight > 0 else 0
         else:
             skill_score = 0
 
@@ -156,15 +181,11 @@ def score_resumes(names, resumes, jd, top_n=3):
             "Missing Skills": ", ".join(meta[i]["missing"]),
         })
 
-    # -------- SORT --------
+    # -------- SORT & THRESHOLD SHORTLIST --------
     results = sorted(results, key=lambda x: x["Score"], reverse=True)
 
-    # SORT
-    results = sorted(results, key=lambda x: x["Score"], reverse=True)
-
-# TOP-N SHORTLIST
-    for i in range(len(results)):
-     results[i]["Decision"] = "Shortlisted" if i < top_n else "Rejected"
+    for r in results:
+        r["Decision"] = "Shortlisted" if r["Score"] >= threshold else "Rejected"
 
     # -------- EXPLANATION --------
     for r in results:

@@ -4,57 +4,69 @@ os.environ["TRANSFORMERS_NO_TORCHVISION"] = "1"
 import streamlit as st
 import pandas as pd
 import requests
+import json
 
-st.set_page_config(page_title="Automated Resume Screening", layout="wide")
+st.set_page_config(page_title="GenAI Automated Resume Screening", layout="wide")
 
 # -------- SESSION STATE --------
 if "results" not in st.session_state:
     st.session_state.results = None
+if "jd_reqs" not in st.session_state:
+    st.session_state.jd_reqs = None
 
 # -------- SIDEBAR --------
 st.sidebar.title("⚙️ ATS Control Panel")
 
-page = st.sidebar.radio("Navigation", ["Dashboard", "Insights", "About"])
+page = st.sidebar.radio("Navigation", ["Dashboard", "AI Insights", "Job Requirements", "About"])
 
-jd = st.sidebar.text_area("📄 Job Description", height=200)
+jd = st.sidebar.text_area("📄 Job Description", height=200, placeholder="Paste job description here...")
 threshold = st.sidebar.slider("🎯 Shortlist Threshold", 0.0, 1.0, 0.5)
+use_ai = st.sidebar.checkbox("✨ Use AI Analysis (Top-K)", value=True)
+top_k = st.sidebar.slider("🏆 Top-K for AI Analysis", 1, 10, 5)
 
 uploaded_files = st.sidebar.file_uploader(
-    "📂 Upload Resumes",
+    "📂 Upload Resumes (PDF/DOCX, max 20)",
     accept_multiple_files=True,
     type=["pdf", "docx"]
 )
 
 run = st.sidebar.button("🚀 Run Screening")
 
+# Privacy Notice in Sidebar
+st.sidebar.markdown("---")
+st.sidebar.caption("🔒 **Privacy Notice:** AI output is advisory. A human should make the final decision. Resume text is sent to a third-party LLM with personal details redacted.")
+
 # -------- API CALL --------
 if run:
     if not jd or not uploaded_files:
-        st.sidebar.warning("Provide JD and resumes")
+        st.sidebar.warning("Please provide a Job Description and upload resumes.")
     else:
         files = [
             ("files", (file.name, file.getvalue(), file.type))
             for file in uploaded_files
         ]
 
+        endpoint = "http://127.0.0.1:8000/analyze" if use_ai else "http://127.0.0.1:8000/rank"
+        data = {
+            "jd": jd,
+            "threshold": threshold,
+        }
+        if use_ai:
+            data["top_k"] = top_k
+
         try:
-            response = requests.post(
-                "http://127.0.0.1:8000/rank",
-                files=files,
-                data={"jd": jd, "threshold": threshold}
-            )
+            with st.spinner("Processing resumes and running GenAI screening..."):
+                response = requests.post(endpoint, files=files, data=data)
 
             if response.status_code != 200:
-                st.sidebar.error("API Error")
+                err_detail = response.json().get("detail", "API Error")
+                st.sidebar.error(f"API Error: {err_detail}")
                 st.stop()
 
-            data = response.json()
-
-            if "error" in data:
-                st.sidebar.error(data["error"])
-                st.stop()
-
-            st.session_state.results = pd.DataFrame(data["results"])
+            res_data = response.json()
+            st.session_state.results = res_data.get("results", [])
+            st.session_state.jd_reqs = res_data.get("jd_requirements", None)
+            st.sidebar.success("Screening completed successfully!")
 
         except Exception as e:
             st.sidebar.error(f"Request failed: {e}")
@@ -62,121 +74,147 @@ if run:
 
 # -------- DASHBOARD --------
 if page == "Dashboard":
+    st.title("📊 Automated Resume Screening Dashboard")
 
-    st.title("📊 Automated Resume Screening")
-
-    if st.session_state.results is None:
-        st.info("Upload resumes and run screening from sidebar")
+    if not st.session_state.results:
+        st.info("👈 Upload resumes and click 'Run Screening' in the sidebar to begin.")
         st.stop()
 
-    df = st.session_state.results.copy()
+    df = pd.DataFrame(st.session_state.results)
 
     # -------- KPI CARDS --------
-    col1, col2, col3 = st.columns(3)
-
+    col1, col2, col3, col4 = st.columns(4)
     col1.metric("Total Candidates", len(df))
     col2.metric("Shortlisted", len(df[df["Decision"] == "Shortlisted"]))
-    col3.metric("Avg Score", round(df["Score"].mean(), 2))
+    col3.metric("Rejected", len(df[df["Decision"] == "Rejected"]))
+    col4.metric("Avg Score", round(df["Score"].mean(), 2))
 
     # -------- TABLE --------
-    st.subheader("📋 Candidate Ranking")
+    st.subheader("📋 Candidate Ranking Table")
+    display_cols = [c for c in ["Resume", "Score", "Decision", "Skill Match %", "Experience", "Confidence", "Reason"] if c in df.columns]
+    st.dataframe(df[display_cols], use_container_width=True)
 
-    st.dataframe(
-        df[[
-            "Resume", "Score", "Decision",
-            "Skill Match %", "Experience",
-            "Confidence"
-        ]],
-        width="stretch"
-    )
+    # -------- DOWNLOAD BUTTONS --------
+    col_d1, col_d2 = st.columns(2)
+    csv_data = df.to_csv(index=False).encode('utf-8')
+    col_d1.download_button("📥 Download Results (CSV)", csv_data, "screening_results.csv", "text/csv")
 
-    # -------- FILTER --------
-    st.subheader("🔍 Filter")
+    json_data = json.dumps(st.session_state.results, indent=2).encode('utf-8')
+    col_d2.download_button("📥 Download Results (JSON)", json_data, "screening_results.json", "application/json")
 
-    decision_filter = st.selectbox("Decision", ["All", "Shortlisted", "Rejected"])
-
-    filtered_df = df.copy()
-    if decision_filter != "All":
-        filtered_df = df[df["Decision"] == decision_filter]
-
-    # -------- CHARTS --------
+    # -------- FILTER & CHARTS --------
+    st.subheader("📈 Analytics & Distribution")
     col1, col2 = st.columns(2)
-
-    col1.subheader("📈 Score Distribution")
+    filtered_df = df.copy()
     col1.bar_chart(filtered_df.set_index("Resume")["Score"])
-
-    col2.subheader("📊 Skill Match %")
     col2.bar_chart(filtered_df.set_index("Resume")["Skill Match %"])
 
-    # -------- TOP --------
-    st.subheader("🏆 Top Candidates")
-    st.dataframe(filtered_df.sort_values(by="Score", ascending=False).head(3))
+# -------- AI INSIGHTS --------
+elif page == "AI Insights":
+    st.title("🧠 GenAI Candidate Insights")
 
-# -------- INSIGHTS --------
-elif page == "Insights":
-
-    st.title("🧠 Candidate Insights")
-
-    if st.session_state.results is None:
-        st.info("Run screening first")
+    if not st.session_state.results:
+        st.info("Please run screening first.")
         st.stop()
 
-    df = st.session_state.results.copy()
+    df = pd.DataFrame(st.session_state.results)
+    candidates = df["Resume"].tolist()
+    selected_cand = st.selectbox("Select Candidate for Deep Insights", candidates)
 
-    selected = st.selectbox("Select Candidate", df["Resume"])
-    row = df[df["Resume"] == selected].iloc[0]
+    row = df[df["Resume"] == selected_cand].iloc[0]
 
     col1, col2 = st.columns([1, 2])
-
-    # -------- LEFT: SCORE CARD --------
     with col1:
-        st.metric("Score", row["Score"])
+        st.metric("Overall Score", row["Score"])
         st.metric("Confidence", row["Confidence"])
-
+        st.metric("Skill Match", f"{row['Skill Match %']}%")
         if row["Decision"] == "Shortlisted":
             st.success("✅ Shortlisted")
         else:
             st.error("❌ Rejected")
 
-    # -------- RIGHT: DETAILS --------
     with col2:
-        st.subheader("📄 Analysis")
+        st.subheader(f"📄 Profile Review: {row['Resume']}")
+        st.markdown(f"**Baseline Reason:** {row.get('Reason', 'N/A')}")
+        st.markdown(f"**Matched Skills:** {row.get('Matched Skills', 'None')}")
+        st.markdown(f"**Missing Skills:** {row.get('Missing Skills', 'None')}")
 
-    reason = row.get("Reason", "No explanation available")
-    matched = row.get("Matched Skills", "Not detected")
-    missing = row.get("Missing Skills", "Not detected")
+    st.markdown("---")
+    st.subheader("✨ GenAI Deep-Dive Analysis")
+    ai_analysis = row.get("AI_Analysis")
+    if ai_analysis:
+        st.markdown(f"### 📝 Summary")
+        st.write(ai_analysis.get("summary", "No summary available."))
 
-    st.markdown(f"""
-       ### 🧠 Reason
-           {reason}
+        col_a, col_b = st.columns(2)
+        with col_a:
+            st.markdown("### 🟢 Top Strengths")
+            for s in ai_analysis.get("top_strengths", []):
+                st.markdown(f"- {s}")
+        with col_b:
+            st.markdown("### 🔴 Identified Gaps")
+            for g in ai_analysis.get("gaps", []):
+                st.markdown(f"- {g}")
 
-### ✅ Matched Skills
-        {matched}
+        st.markdown(f"**Fit Recommendation:** `{ai_analysis.get('fit_recommendation', 'Moderate')}`")
 
-### ❌ Missing Skills
-          {missing}
-""")
+        st.markdown("### 🔍 Verified Evidence Snippets (Grounded in Resume)")
+        snippets = ai_analysis.get("evidence_snippets", [])
+        if snippets:
+            for snip in snippets:
+                st.info(f'"{snip}"')
+        else:
+            st.caption("No specific evidence snippets returned.")
+
+        st.markdown("---")
+        st.subheader("🎯 Tailored Interview Questions")
+        q_data = row.get("Interview_Questions")
+        if q_data:
+            st.markdown("**Technical Questions:**")
+            for q in q_data.get("technical_questions", []):
+                st.markdown(f"1. {q}")
+            st.markdown(f"**Gap Question:** {q_data.get('gap_question', 'N/A')}")
+            st.markdown(f"**Behavioral Question:** {q_data.get('behavioral_question', 'N/A')}")
+        else:
+            st.caption("No interview questions generated.")
+    else:
+        st.info("AI analysis was not run for this candidate (either outside Top-K or AI analysis was disabled).")
+
+# -------- JOB REQUIREMENTS --------
+elif page == "Job Requirements":
+    st.title("🎯 Extracted Job Requirements")
+    if not st.session_state.jd_reqs:
+        st.info("Run screening with AI enabled to view structured job requirements.")
+        st.stop()
+
+    reqs = st.session_state.jd_reqs
+    st.subheader(f"Role: {reqs.get('role_title', 'N/A')}")
+    st.markdown(f"**Minimum Experience:** {reqs.get('minimum_experience_years', 0)} years")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.markdown("### 🟢 Must-Have Skills")
+        for s in reqs.get("must_have_skills", []):
+            st.markdown(f"- {s}")
+    with col2:
+        st.markdown("### 🔵 Nice-to-Have Skills")
+        for s in reqs.get("nice_to_have_skills", []):
+            st.markdown(f"- {s}")
+
+    st.markdown("### 📋 Key Responsibilities")
+    for r in reqs.get("key_responsibilities", []):
+        st.markdown(f"- {r}")
+
 # -------- ABOUT --------
 else:
-    st.title("ℹ️ About This System")
-
+    st.title("ℹ️ About GenAI Automated Resume Screening")
     st.markdown("""
-### 🚀 AI Resume Screening System
-
-This system uses:
-- **TF-IDF + BERT embeddings**
-- **Skill-based matching**
-- **Experience scoring**
-- **Explainable AI layer**
-
-### 🎯 Features
-- Candidate ranking
-- Skill gap analysis
-- Confidence scoring
-- Recruiter-friendly dashboard
-
-### 🧠 Built For
-- Automated Hiring
-- Resume Filtering
-- Talent Screening
+### 🚀 GenAI-Powered Screening Assistant
+This system combines robust NLP and hybrid scoring with state-of-the-art GenAI insights:
+- **TF-IDF & BERT Semantic Embeddings** for fast baseline ranking
+- **LLM-Powered JD Understanding** & weighted skill matching
+- **Evidence-Based Candidate Analysis** with strict resume grounding
+- **Automated Interview Question Generation** for recruiters
+- **PII Redaction & Privacy Guardrails**
+- **Evaluation & Benchmarking Suite**
 """)

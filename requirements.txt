@@ -9,3 +9,7 @@ uvicorn
 sentence-transformers
 requests
 python-multipart
+openai
+pydantic
+pytest
+scipy

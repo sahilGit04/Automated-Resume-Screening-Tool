@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: genai-resume-screening-tool
+    env: docker
+    plan: free
+    region: ohio # or oregon, frankfurt, singapore
+    envVars:
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gpt-4o-mini
+    buildCommand: ""
+    startCommand: ""
