@@ -1,12 +1,26 @@
 #!/usr/bin/env bash
 set -e
 
-# Start FastAPI backend on port 8000 in background
-uvicorn api:app --host 0.0.0.0 --port 8000 &
+echo "Starting FastAPI backend on port 8000..."
+uvicorn api:app --host 127.0.0.1 --port 8000 > uvicorn.log 2>&1 &
+BACKEND_PID=$!
 
-# Wait for FastAPI to start
-sleep 3
+echo "Waiting for FastAPI backend to be ready..."
+for i in {1..15}; do
+    if curl -s http://127.0.0.1:8000/health > /dev/null; then
+        echo "FastAPI backend is up and running!"
+        break
+    fi
+    sleep 1
+done
 
-# Start Streamlit frontend on Render's assigned PORT (defaulting to 7860)
+# Verify backend health
+if ! curl -s http://127.0.0.1:8000/health > /dev/null; then
+    echo "ERROR: FastAPI backend failed to start. Uvicorn logs:"
+    cat uvicorn.log
+    exit 1
+fi
+
+echo "Starting Streamlit frontend on port ${PORT:-7860}..."
 PORT="${PORT:-7860}"
-streamlit run app.py --server.port="${PORT}" --server.address=0.0.0.0
+exec streamlit run app.py --server.port="${PORT}" --server.address=0.0.0.0
