@@ -32,29 +32,31 @@ if run:
     if not jd or not uploaded_files:
         st.sidebar.warning("Provide JD and resumes")
     else:
-        files = [
-            ("files", (file.name, file.getvalue(), file.type))
-            for file in uploaded_files
-        ]
-
         try:
-            response = requests.post(
-                "http://127.0.0.1:8000/rank",
-                files=files,
-                data={"jd": jd, "threshold": threshold}
-            )
+            backend_url = os.getenv("BACKEND_URL", "").strip().rstrip("/")
+            if backend_url:
+                files = [
+                    ("files", (file.name, file.getvalue(), file.type))
+                    for file in uploaded_files
+                ]
+                response = requests.post(
+                    f"{backend_url}/rank",
+                    files=files,
+                    data={"jd": jd, "threshold": threshold},
+                )
+                response.raise_for_status()
+                data = response.json()
+                if "error" in data:
+                    st.sidebar.error(data["error"])
+                    st.stop()
+                results = data["results"]
+            else:
+                from src.service import screen_uploaded_resumes
 
-            if response.status_code != 200:
-                st.sidebar.error("API Error")
-                st.stop()
+                resumes = [(file.name, file.getvalue()) for file in uploaded_files]
+                results = screen_uploaded_resumes(jd, resumes, threshold)
 
-            data = response.json()
-
-            if "error" in data:
-                st.sidebar.error(data["error"])
-                st.stop()
-
-            st.session_state.results = pd.DataFrame(data["results"])
+            st.session_state.results = pd.DataFrame(results)
 
         except Exception as e:
             st.sidebar.error(f"Request failed: {e}")
