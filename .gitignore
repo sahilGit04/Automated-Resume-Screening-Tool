@@ -22,3 +22,5 @@ Thumbs.db
 
 # Model cache
 .cache/
+.llm_cache/
+.env

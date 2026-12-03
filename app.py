@@ -4,6 +4,7 @@ os.environ["TRANSFORMERS_NO_TORCHVISION"] = "1"
 import streamlit as st
 import pandas as pd
 import requests
+from src.config import get_setting
 
 st.set_page_config(page_title="Automated Resume Screening", layout="wide")
 
@@ -33,7 +34,7 @@ if run:
         st.sidebar.warning("Provide JD and resumes")
     else:
         try:
-            backend_url = os.getenv("BACKEND_URL", "").strip().rstrip("/")
+            backend_url = get_setting("BACKEND_URL", "").strip().rstrip("/")
             if backend_url:
                 files = [
                     ("files", (file.name, file.getvalue(), file.type))
