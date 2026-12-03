@@ -11,6 +11,8 @@ st.set_page_config(page_title="Automated Resume Screening", layout="wide")
 # -------- SESSION STATE --------
 if "results" not in st.session_state:
     st.session_state.results = None
+if "embedding_warning" not in st.session_state:
+    st.session_state.embedding_warning = None
 
 # -------- SIDEBAR --------
 st.sidebar.title("⚙️ ATS Control Panel")
@@ -58,12 +60,23 @@ if run:
                 results = screen_uploaded_resumes(jd, resumes, threshold)
 
             st.session_state.results = pd.DataFrame(results)
+            warnings = [
+                warning
+                for warning in st.session_state.results.get(
+                    "Embedding Warning", pd.Series(dtype=str)
+                ).dropna()
+                if warning
+            ]
+            st.session_state.embedding_warning = warnings[0] if warnings else None
 
         except Exception as e:
             st.sidebar.error(f"Request failed: {e}")
             st.stop()
 
 # -------- DASHBOARD --------
+if st.session_state.embedding_warning:
+    st.warning(st.session_state.embedding_warning)
+
 if page == "Dashboard":
 
     st.title("📊 Automated Resume Screening")

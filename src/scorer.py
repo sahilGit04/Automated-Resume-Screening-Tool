@@ -3,7 +3,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 import numpy as np
 from collections import Counter
 
-from src.semantic import bert_similarity
+from src.semantic import bert_similarity, get_embedding_warning
 from src.processor import extract_skills, extract_experience
 
 
@@ -68,6 +68,7 @@ def score_resumes(names, resumes, jd, top_n=3):
 
     tfidf_scores = tfidf_similarity(resumes, jd)
     bert_scores = bert_similarity(resumes, jd)
+    embedding_warning = get_embedding_warning()
 
     jd_skills = extract_skills(jd)
     skill_weights = compute_skill_weights(jd, jd_skills)
@@ -145,7 +146,7 @@ def score_resumes(names, resumes, jd, top_n=3):
     for i in range(len(names)):
         score = float(norm_scores[i])
 
-        results.append({
+        result = {
             "Resume": names[i],
             "Score": round(score, 3),
             "Skill Match %": round(meta[i]["skill_score"] * 100, 1),
@@ -154,7 +155,10 @@ def score_resumes(names, resumes, jd, top_n=3):
             "Consistency": round(meta[i]["consistency"], 2),
             "Matched Skills": ", ".join(meta[i]["matched"]),
             "Missing Skills": ", ".join(meta[i]["missing"]),
-        })
+        }
+        if embedding_warning:
+            result["Embedding Warning"] = embedding_warning
+        results.append(result)
 
     # -------- SORT --------
     results = sorted(results, key=lambda x: x["Score"], reverse=True)
