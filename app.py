@@ -10,6 +10,17 @@ from src.scorer import SHORTLIST_SIZE
 
 st.set_page_config(page_title="Automated Resume Screening", layout="wide")
 
+
+def _export_field(value, key):
+    """Flatten one structured AI output field for a CSV download."""
+    if not isinstance(value, dict):
+        return ""
+    field = value.get(key, "")
+    if isinstance(field, list):
+        return " | ".join(str(item) for item in field)
+    return str(field)
+
+
 # -------- SESSION STATE --------
 if "results" not in st.session_state:
     st.session_state.results = None
@@ -27,6 +38,7 @@ page = st.sidebar.radio("Navigation", ["Dashboard", "Insights", "About"])
 
 jd = st.sidebar.text_area("📄 Job Description", height=200)
 st.sidebar.caption(f"Top {SHORTLIST_SIZE} candidates will be shortlisted.")
+use_ai = st.sidebar.toggle("Use AI analysis", value=True)
 
 uploaded_files = st.sidebar.file_uploader(
     "📂 Upload Resumes",
@@ -46,9 +58,9 @@ if run:
                 str(get_setting(key, "")).strip()
                 for key in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")
             )
-            use_llm = True
+            use_llm = use_ai
             cooldown_warning = None
-            if ai_configured:
+            if use_llm and ai_configured:
                 wait_seconds = reserve_ai_run(st.session_state)
                 if wait_seconds:
                     use_llm = False
@@ -64,9 +76,10 @@ if run:
                     for file in uploaded_files
                 ]
                 response = requests.post(
-                    f"{backend_url}/rank",
+                    f"{backend_url}/analyze",
                     files=files,
                     data={"jd": jd, "top_k": SHORTLIST_SIZE, "analyze_jd": use_llm},
+                    timeout=180,
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -128,6 +141,13 @@ if st.session_state.jd_warning:
     st.warning(st.session_state.jd_warning)
 if st.session_state.ai_warning:
     st.warning(st.session_state.ai_warning)
+if use_ai:
+    st.info(
+        "AI output is advisory. A human must make the final decision. "
+        "Resume text is sent to a third-party LLM with personal details redacted."
+    )
+else:
+    st.caption("AI analysis is off; only the baseline ranking is being used.")
 
 if page == "Dashboard":
 
@@ -176,9 +196,56 @@ if page == "Dashboard":
     col2.subheader("📊 Skill Match %")
     col2.bar_chart(filtered_df.set_index("Resume")["Skill Match %"])
 
+    # -------- DOWNLOAD --------
+    export_df = df.copy()
+    analysis_column = export_df.pop("AI Analysis") if "AI Analysis" in export_df else None
+    questions_column = export_df.pop("Interview Questions") if "Interview Questions" in export_df else None
+    if analysis_column is not None:
+        export_df["AI Fit"] = analysis_column.map(lambda item: _export_field(item, "fit"))
+        export_df["AI Summary"] = analysis_column.map(lambda item: _export_field(item, "summary"))
+        export_df["AI Strengths"] = analysis_column.map(lambda item: _export_field(item, "strengths"))
+        export_df["AI Gaps"] = analysis_column.map(lambda item: _export_field(item, "gaps_vs_must_haves"))
+        export_df["Verified Evidence"] = analysis_column.map(lambda item: _export_field(item, "evidence_snippets"))
+    if questions_column is not None:
+        export_df["Technical Interview Questions"] = questions_column.map(
+            lambda item: _export_field(item, "technical_questions")
+        )
+        export_df["Gap Interview Question"] = questions_column.map(
+            lambda item: _export_field(item, "gap_question")
+        )
+        export_df["Behavioral Interview Question"] = questions_column.map(
+            lambda item: _export_field(item, "behavioral_question")
+        )
+    st.download_button(
+        "⬇️ Download screening results (CSV)",
+        data=export_df.to_csv(index=False).encode("utf-8-sig"),
+        file_name="resume_screening_results.csv",
+        mime="text/csv",
+    )
+
     # -------- TOP --------
-    st.subheader("🏆 Top Candidates")
-    st.dataframe(filtered_df.sort_values(by="Score", ascending=False).head(SHORTLIST_SIZE))
+    st.subheader(f"🏆 Top {SHORTLIST_SIZE} Candidates")
+    top_candidates = df.sort_values(by="Score", ascending=False).head(SHORTLIST_SIZE)
+    if top_candidates.empty:
+        st.caption("No candidates to display yet.")
+    for rank, (_, candidate) in enumerate(top_candidates.iterrows(), start=1):
+        with st.container(border=True):
+            rank_col, name_col, score_col, skills_col, decision_col = st.columns(
+                [0.45, 3.2, 1, 1.15, 1.15]
+            )
+            rank_col.markdown(f"### {rank}")
+            name_col.markdown(f"### {candidate['Resume']}")
+            name_col.caption(f"Experience: {candidate['Experience']} years")
+            score_col.metric("Score", f"{candidate['Score']:.0%}")
+            skills_col.metric("Skill match", f"{candidate['Skill Match %']:.0f}%")
+            if candidate["Decision"] == "Shortlisted":
+                decision_col.success("Shortlisted")
+            else:
+                decision_col.warning("Below shortlist")
+            st.progress(min(max(float(candidate["Score"]), 0.0), 1.0))
+            matched_col, missing_col = st.columns(2)
+            matched_col.caption(f"**Matched:** {candidate['Matched Skills'] or 'None detected'}")
+            missing_col.caption(f"**Missing:** {candidate['Missing Skills'] or 'None detected'}")
 
 # -------- INSIGHTS --------
 elif page == "Insights":

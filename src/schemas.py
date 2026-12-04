@@ -1,6 +1,6 @@
 """Validated structures returned by the language model."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -37,3 +37,23 @@ class InterviewQuestions(StrictModel):
     technical_questions: list[str] = Field(min_length=3, max_length=3)
     gap_question: str
     behavioral_question: str
+
+
+class ScreeningRequest(StrictModel):
+    """Validated options shared by the HTTP screening endpoints."""
+
+    jd: str = Field(min_length=1)
+    top_k: int = Field(default=5, ge=1, le=20)
+    analyze_jd: bool = True
+
+
+class ScreeningResponse(StrictModel):
+    """Ranked screening results returned by the API."""
+
+    results: list[dict[str, Any]]
+
+
+class HealthResponse(StrictModel):
+    """Simple API liveness response."""
+
+    status: Literal["ok"]

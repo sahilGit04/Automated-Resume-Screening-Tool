@@ -4,6 +4,7 @@ from io import BytesIO
 from typing import Sequence
 
 from src.extractor import extract_text_from_docx, extract_text_from_pdf
+from src.config import get_setting
 from src.llm import LLMClient
 from src.processor import clean_text
 from src.prompts import (
@@ -23,6 +24,7 @@ def screen_uploaded_resumes(
     top_k: int = SHORTLIST_SIZE,
 ) -> list[dict]:
     """Understand the job description, then rank uploaded resumes."""
+    validate_uploads(uploaded_resumes)
     names: list[str] = []
     texts: list[str] = []
 
@@ -109,3 +111,32 @@ def screen_uploaded_resumes(
         else:
             result["Interview Questions"] = questions.model_dump()
     return results
+
+
+def validate_uploads(uploaded_resumes: Sequence[tuple[str, bytes]]) -> None:
+    """Enforce configurable file count, size, and extension limits."""
+    max_files, max_bytes = upload_limits()
+    if len(uploaded_resumes) > max_files:
+        raise ValueError(f"Upload at most {max_files} resumes per screening run.")
+
+    for filename, content in uploaded_resumes:
+        if filename.rsplit(".", 1)[-1].lower() not in {"pdf", "docx"}:
+            raise ValueError(f"Unsupported resume format: {filename}. Upload PDF or DOCX files.")
+        if len(content) > max_bytes:
+            max_file_mb = max_bytes // (1024 * 1024)
+            raise ValueError(f"{filename} exceeds the {max_file_mb} MB per-file limit.")
+
+
+def upload_limits() -> tuple[int, int]:
+    """Return the configured maximum count and per-file size in bytes."""
+    max_files = _positive_int_setting("MAX_FILES_PER_RUN", 20)
+    max_bytes = _positive_int_setting("MAX_FILE_MB", 5) * 1024 * 1024
+    return max_files, max_bytes
+
+
+def _positive_int_setting(name: str, default: int) -> int:
+    """Read a positive integer setting with a safe default."""
+    try:
+        return max(1, int(get_setting(name, default)))
+    except (TypeError, ValueError):
+        return default
