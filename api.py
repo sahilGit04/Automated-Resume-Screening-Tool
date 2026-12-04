@@ -16,10 +16,13 @@ async def rank_resumes(
     jd: str = Form(...),
     top_k: int = Form(SHORTLIST_SIZE),
     analyze_jd: bool = Form(True),
+    demo_mode: bool = Form(False),
     files: list[UploadFile] = File(...),
 ):
     try:
-        request = ScreeningRequest(jd=jd, top_k=top_k, analyze_jd=analyze_jd)
+        request = ScreeningRequest(
+            jd=jd, top_k=top_k, analyze_jd=analyze_jd, demo_mode=demo_mode
+        )
         max_files, max_file_bytes = upload_limits()
         if len(files) > max_files:
             raise ValueError(f"Upload at most {max_files} resumes per screening run.")
@@ -35,6 +38,7 @@ async def rank_resumes(
             uploaded_resumes,
             use_llm=request.analyze_jd,
             top_k=request.top_k,
+            demo_mode=request.demo_mode,
         )
         return ScreeningResponse(results=results)
     except ValueError as error:

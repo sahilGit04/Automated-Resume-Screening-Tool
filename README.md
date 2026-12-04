@@ -16,6 +16,7 @@ Resume upload support (PDF/DOCX)
 FastAPI backend integration
 Interactive Streamlit UI
 Downloadable screening results
+Offline demo mode with eight synthetic resumes and pre-generated AI analysis
 
 🧠 Tech Stack
 Python
@@ -74,6 +75,8 @@ streamlit run app.py
 Frontend runs at:
 
 http://localhost:8501
+
+Use **Try demo data** in the sidebar to screen the bundled fictional candidates. Their pre-generated AI insights and interview questions work offline without sending resumes to the LLM.
 
 📊 System Workflow
 Streamlit UI

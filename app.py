@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 os.environ["TRANSFORMERS_NO_TORCHVISION"] = "1"
 
 import streamlit as st
@@ -30,6 +31,8 @@ if "jd_warning" not in st.session_state:
     st.session_state.jd_warning = None
 if "ai_warning" not in st.session_state:
     st.session_state.ai_warning = None
+if "demo_mode_active" not in st.session_state:
+    st.session_state.demo_mode_active = False
 
 # -------- SIDEBAR --------
 st.sidebar.title("⚙️ ATS Control Panel")
@@ -46,13 +49,35 @@ uploaded_files = st.sidebar.file_uploader(
     type=["pdf", "docx"]
 )
 
-run = st.sidebar.button("🚀 Run Screening")
+run_demo = st.sidebar.button("✨ Try demo data")
+st.sidebar.caption("Loads eight bundled fictional resumes and a sample Data Analyst role.")
+run_uploaded = st.sidebar.button("🚀 Run Screening")
 
 # -------- API CALL --------
-if run:
-    if not jd or not uploaded_files:
+if run_demo or run_uploaded:
+    if run_demo:
+        sample_dir = Path(__file__).resolve().parent / "sample_resumes"
+        demo_jd_path = sample_dir / "job_description_data_analyst.txt"
+        try:
+            run_jd = demo_jd_path.read_text(encoding="utf-8")
+            run_resumes = [
+                (path.name, path.read_bytes())
+                for path in sorted(sample_dir.glob("resume_*.pdf"))
+            ]
+        except OSError as error:
+            st.sidebar.error(f"Could not load demo data: {error}")
+            st.stop()
+        if not run_resumes:
+            st.sidebar.error("No bundled demo resumes were found.")
+            st.stop()
+    elif not jd or not uploaded_files:
         st.sidebar.warning("Provide JD and resumes")
+        st.stop()
     else:
+        run_jd = jd
+        run_resumes = [(file.name, file.getvalue()) for file in uploaded_files]
+
+    if run_demo or run_uploaded:
         try:
             ai_configured = all(
                 str(get_setting(key, "")).strip()
@@ -60,7 +85,7 @@ if run:
             )
             use_llm = use_ai
             cooldown_warning = None
-            if use_llm and ai_configured:
+            if use_llm and ai_configured and not run_demo:
                 wait_seconds = reserve_ai_run(st.session_state)
                 if wait_seconds:
                     use_llm = False
@@ -72,13 +97,18 @@ if run:
             backend_url = get_setting("BACKEND_URL", "").strip().rstrip("/")
             if backend_url:
                 files = [
-                    ("files", (file.name, file.getvalue(), file.type))
-                    for file in uploaded_files
+                    ("files", (filename, content, "application/pdf"))
+                    for filename, content in run_resumes
                 ]
                 response = requests.post(
                     f"{backend_url}/analyze",
                     files=files,
-                    data={"jd": jd, "top_k": SHORTLIST_SIZE, "analyze_jd": use_llm},
+                    data={
+                        "jd": run_jd,
+                        "top_k": SHORTLIST_SIZE,
+                        "analyze_jd": use_llm,
+                        "demo_mode": run_demo,
+                    },
                     timeout=180,
                 )
                 response.raise_for_status()
@@ -90,12 +120,16 @@ if run:
             else:
                 from src.service import screen_uploaded_resumes
 
-                resumes = [(file.name, file.getvalue()) for file in uploaded_files]
                 results = screen_uploaded_resumes(
-                    jd, resumes, use_llm=use_llm, top_k=SHORTLIST_SIZE
+                    run_jd,
+                    run_resumes,
+                    use_llm=use_llm,
+                    top_k=SHORTLIST_SIZE,
+                    demo_mode=run_demo,
                 )
 
             st.session_state.results = pd.DataFrame(results)
+            st.session_state.demo_mode_active = bool(run_demo and use_llm)
             warnings = [
                 warning
                 for warning in st.session_state.results.get(
@@ -141,7 +175,15 @@ if st.session_state.jd_warning:
     st.warning(st.session_state.jd_warning)
 if st.session_state.ai_warning:
     st.warning(st.session_state.ai_warning)
-if use_ai:
+if st.session_state.demo_mode_active:
+    st.caption("Demo mode: the candidate AI insights and interview questions are pre-generated.")
+if use_ai and st.session_state.demo_mode_active:
+    st.info(
+        "AI output is advisory. A human must make the final decision. "
+        "This demo uses pre-generated AI analysis stored with the sample data; "
+        "resume text is not sent to a third-party LLM."
+    )
+elif use_ai:
     st.info(
         "AI output is advisory. A human must make the final decision. "
         "Resume text is sent to a third-party LLM with personal details redacted."
@@ -295,6 +337,9 @@ elif page == "Insights":
     ai_analysis = row.get("AI Analysis")
     if isinstance(ai_analysis, dict):
         st.subheader("🤖 AI Insights")
+        source_label = row.get("AI Analysis Source")
+        if source_label:
+            st.info(source_label)
         st.caption("AI assessment for shortlisted candidates; evidence is checked against the resume.")
         st.markdown(f"**Fit:** {ai_analysis['fit']}\n\n{ai_analysis['summary']}")
         st.markdown("**Strengths**")
@@ -313,6 +358,9 @@ elif page == "Insights":
     interview_questions = row.get("Interview Questions")
     if isinstance(interview_questions, dict):
         st.subheader("🎤 Tailored Interview Questions")
+        question_source = row.get("Interview Questions Source")
+        if question_source:
+            st.caption(question_source)
         st.markdown("**Technical questions**")
         for question in interview_questions["technical_questions"]:
             st.markdown(f"- {question}")

@@ -1,0 +1,51 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 745 >>
+stream
+BT
+/F1 10 Tf
+50 750 Td
+13 TL
+(SYNTHETIC SAMPLE RESUME 05) Tj T*
+(Role: Data Analyst) Tj T*
+(Summary:) Tj T*
+(Data Analyst with hands-on experience in Python, SQL, and Machine Learning. Skilled in data) Tj T*
+(cleaning, visualization, and statistical analysis.) Tj T*
+(Skills:) Tj T*
+(Python, SQL, Pandas, NumPy, Power BI, Tableau, Machine Learning, Statistics) Tj T*
+(Experience:) Tj T*
+(1.5 years of experience in data analysis and dashboard development.) Tj T*
+(Worked on sales forecasting using machine learning models.) Tj T*
+(Projects:) Tj T*
+(- Built a customer churn prediction model using Python and Scikit-learn) Tj T*
+(- Created interactive dashboards using Power BI) Tj T*
+(Education:) Tj T*
+(B.Tech in Computer Engineering) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001036 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1106
+%%EOF

@@ -1,0 +1,52 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 709 >>
+stream
+BT
+/F1 10 Tf
+50 750 Td
+13 TL
+(SYNTHETIC SAMPLE RESUME 06) Tj T*
+(Role: Data Analyst) Tj T*
+(Summary:) Tj T*
+(Highly motivated Data Analyst with strong background in data analytics, machine learning,) Tj T*
+(and) Tj T*
+(business intelligence.) Tj T*
+(Skills:) Tj T*
+(Python, SQL, Pandas, NumPy, Machine Learning, Deep Learning, Power BI, Statistics) Tj T*
+(Experience:) Tj T*
+(2 years of experience in data analytics and predictive modeling.) Tj T*
+(Developed ML models for demand forecasting and anomaly detection.) Tj T*
+(Projects:) Tj T*
+(- End-to-end ML pipeline for fraud detection) Tj T*
+(- Data visualization dashboards using Power BI) Tj T*
+(Education:) Tj T*
+(B.E. in Information Technology) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001000 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1070
+%%EOF
