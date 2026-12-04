@@ -6,10 +6,14 @@ from typing import Sequence
 from src.extractor import extract_text_from_docx, extract_text_from_pdf
 from src.llm import LLMClient
 from src.processor import clean_text
-from src.prompts import candidate_analysis_prompt, jd_requirements_prompt
+from src.prompts import (
+    candidate_analysis_prompt,
+    interview_questions_prompt,
+    jd_requirements_prompt,
+)
 from src.redact import redact_resume, verify_evidence_snippets
 from src.scorer import SHORTLIST_SIZE, score_resumes
-from src.schemas import CandidateAnalysis, JDRequirements
+from src.schemas import CandidateAnalysis, InterviewQuestions, JDRequirements
 
 
 def screen_uploaded_resumes(
@@ -64,6 +68,7 @@ def screen_uploaded_resumes(
             continue
         if llm_client is None:
             result["AI Explanation Warning"] = "AI explanation unavailable."
+            result["Interview Questions Warning"] = "Interview questions unavailable."
             continue
 
         resume_index = names.index(result["Resume"])
@@ -78,11 +83,29 @@ def screen_uploaded_resumes(
             analysis = None
         if analysis is None:
             result["AI Explanation Warning"] = "AI explanation unavailable."
-            continue
+        else:
+            insights = analysis.model_dump()
+            insights["evidence_snippets"] = verify_evidence_snippets(
+                analysis.evidence_snippets, redacted_text
+            )
+            result["AI Analysis"] = insights
 
-        insights = analysis.model_dump()
-        insights["evidence_snippets"] = verify_evidence_snippets(
-            analysis.evidence_snippets, redacted_text
+        gaps = (
+            analysis.gaps_vs_must_haves
+            if analysis is not None
+            else [skill.strip() for skill in result.get("Missing Skills", "").split(",") if skill.strip()]
         )
-        result["AI Analysis"] = insights
+        if not gaps:
+            gaps = ["No specific must-have gap was detected; clarify depth of experience in a relevant skill."]
+        try:
+            questions = llm_client.generate_json(
+                interview_questions_prompt(job_description, redacted_text, gaps),
+                InterviewQuestions,
+            )
+        except Exception:
+            questions = None
+        if questions is None:
+            result["Interview Questions Warning"] = "Interview questions unavailable."
+        else:
+            result["Interview Questions"] = questions.model_dump()
     return results

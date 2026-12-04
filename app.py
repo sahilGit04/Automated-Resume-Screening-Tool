@@ -108,6 +108,13 @@ if run:
                 ).dropna()
                 if warning
             ]
+            ai_warnings.extend(
+                warning
+                for warning in st.session_state.results.get(
+                    "Interview Questions Warning", pd.Series(dtype=str)
+                ).dropna()
+                if warning
+            )
             st.session_state.ai_warning = ai_warnings[0] if ai_warnings else None
 
         except Exception as e:
@@ -235,6 +242,17 @@ elif page == "Insights":
                 st.markdown(f"> {snippet}")
         else:
             st.caption("No evidence snippets passed exact-text verification.")
+
+    interview_questions = row.get("Interview Questions")
+    if isinstance(interview_questions, dict):
+        st.subheader("🎤 Tailored Interview Questions")
+        st.markdown("**Technical questions**")
+        for question in interview_questions["technical_questions"]:
+            st.markdown(f"- {question}")
+        st.markdown(f"**Gap question:** {interview_questions['gap_question']}")
+        st.markdown(f"**Behavioral question:** {interview_questions['behavioral_question']}")
+    elif row.get("Interview Questions Warning"):
+        st.info(row["Interview Questions Warning"])
 # -------- ABOUT --------
 else:
     st.title("ℹ️ About This System")
