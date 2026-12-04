@@ -17,6 +17,8 @@ if "embedding_warning" not in st.session_state:
     st.session_state.embedding_warning = None
 if "jd_warning" not in st.session_state:
     st.session_state.jd_warning = None
+if "ai_warning" not in st.session_state:
+    st.session_state.ai_warning = None
 
 # -------- SIDEBAR --------
 st.sidebar.title("⚙️ ATS Control Panel")
@@ -99,6 +101,14 @@ if run:
             st.session_state.jd_warning = (
                 cooldown_warning or (jd_warnings[0] if jd_warnings else None)
             )
+            ai_warnings = [
+                warning
+                for warning in st.session_state.results.get(
+                    "AI Explanation Warning", pd.Series(dtype=str)
+                ).dropna()
+                if warning
+            ]
+            st.session_state.ai_warning = ai_warnings[0] if ai_warnings else None
 
         except Exception as e:
             st.sidebar.error(f"Request failed: {e}")
@@ -109,6 +119,8 @@ if st.session_state.embedding_warning:
     st.warning(st.session_state.embedding_warning)
 if st.session_state.jd_warning:
     st.warning(st.session_state.jd_warning)
+if st.session_state.ai_warning:
+    st.warning(st.session_state.ai_warning)
 
 if page == "Dashboard":
 
@@ -205,6 +217,24 @@ elif page == "Insights":
 ### ❌ Missing Skills
           {missing}
 """)
+
+    ai_analysis = row.get("AI Analysis")
+    if isinstance(ai_analysis, dict):
+        st.subheader("🤖 AI Insights")
+        st.caption("AI assessment for shortlisted candidates; evidence is checked against the resume.")
+        st.markdown(f"**Fit:** {ai_analysis['fit']}\n\n{ai_analysis['summary']}")
+        st.markdown("**Strengths**")
+        for strength in ai_analysis["strengths"]:
+            st.markdown(f"- {strength}")
+        st.markdown("**Gaps vs must-have skills**")
+        for gap in ai_analysis["gaps_vs_must_haves"]:
+            st.markdown(f"- {gap}")
+        st.markdown("**Verified resume evidence**")
+        if ai_analysis["evidence_snippets"]:
+            for snippet in ai_analysis["evidence_snippets"]:
+                st.markdown(f"> {snippet}")
+        else:
+            st.caption("No evidence snippets passed exact-text verification.")
 # -------- ABOUT --------
 else:
     st.title("ℹ️ About This System")

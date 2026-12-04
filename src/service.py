@@ -6,9 +6,10 @@ from typing import Sequence
 from src.extractor import extract_text_from_docx, extract_text_from_pdf
 from src.llm import LLMClient
 from src.processor import clean_text
-from src.prompts import jd_requirements_prompt
+from src.prompts import candidate_analysis_prompt, jd_requirements_prompt
+from src.redact import redact_resume, verify_evidence_snippets
 from src.scorer import SHORTLIST_SIZE, score_resumes
-from src.schemas import JDRequirements
+from src.schemas import CandidateAnalysis, JDRequirements
 
 
 def screen_uploaded_resumes(
@@ -31,13 +32,14 @@ def screen_uploaded_resumes(
             text = extract_text_from_docx(stream)
 
         names.append(filename)
-        texts.append(clean_text(text))
+        texts.append(text)
 
     requirements = None
     understanding_warning = None
+    llm_client = LLMClient() if use_llm else None
     if use_llm:
         try:
-            requirements = LLMClient().generate_json(
+            requirements = llm_client.generate_json(
                 jd_requirements_prompt(job_description), JDRequirements
             )
         except Exception:
@@ -50,12 +52,37 @@ def screen_uploaded_resumes(
 
     results = score_resumes(
         names,
-        texts,
+        [clean_text(text) for text in texts],
         job_description.lower(),
         top_n=top_k,
         jd_requirements=requirements,
     )
-    if understanding_warning:
-        for result in results:
+    for result in results:
+        if understanding_warning:
             result["JD Understanding Warning"] = understanding_warning
+        if result.get("Decision") != "Shortlisted":
+            continue
+        if llm_client is None:
+            result["AI Explanation Warning"] = "AI explanation unavailable."
+            continue
+
+        resume_index = names.index(result["Resume"])
+        redacted_text = redact_resume(texts[resume_index])
+        must_haves = requirements.must_have_skills if requirements else []
+        try:
+            analysis = llm_client.generate_json(
+                candidate_analysis_prompt(job_description, redacted_text, must_haves),
+                CandidateAnalysis,
+            )
+        except Exception:
+            analysis = None
+        if analysis is None:
+            result["AI Explanation Warning"] = "AI explanation unavailable."
+            continue
+
+        insights = analysis.model_dump()
+        insights["evidence_snippets"] = verify_evidence_snippets(
+            analysis.evidence_snippets, redacted_text
+        )
+        result["AI Analysis"] = insights
     return results
