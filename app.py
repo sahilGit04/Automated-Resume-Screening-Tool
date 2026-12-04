@@ -6,6 +6,7 @@ import pandas as pd
 import requests
 from src.config import get_setting
 from src.cooldown import reserve_ai_run
+from src.scorer import SHORTLIST_SIZE
 
 st.set_page_config(page_title="Automated Resume Screening", layout="wide")
 
@@ -23,7 +24,7 @@ st.sidebar.title("⚙️ ATS Control Panel")
 page = st.sidebar.radio("Navigation", ["Dashboard", "Insights", "About"])
 
 jd = st.sidebar.text_area("📄 Job Description", height=200)
-threshold = st.sidebar.slider("🎯 Shortlist Threshold", 0.0, 1.0, 0.5)
+st.sidebar.caption(f"Top {SHORTLIST_SIZE} candidates will be shortlisted.")
 
 uploaded_files = st.sidebar.file_uploader(
     "📂 Upload Resumes",
@@ -63,7 +64,7 @@ if run:
                 response = requests.post(
                     f"{backend_url}/rank",
                     files=files,
-                    data={"jd": jd, "threshold": threshold, "analyze_jd": use_llm},
+                    data={"jd": jd, "top_k": SHORTLIST_SIZE, "analyze_jd": use_llm},
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -76,7 +77,7 @@ if run:
 
                 resumes = [(file.name, file.getvalue()) for file in uploaded_files]
                 results = screen_uploaded_resumes(
-                    jd, resumes, threshold, use_llm=use_llm
+                    jd, resumes, use_llm=use_llm, top_k=SHORTLIST_SIZE
                 )
 
             st.session_state.results = pd.DataFrame(results)
@@ -158,7 +159,7 @@ if page == "Dashboard":
 
     # -------- TOP --------
     st.subheader("🏆 Top Candidates")
-    st.dataframe(filtered_df.sort_values(by="Score", ascending=False).head(3))
+    st.dataframe(filtered_df.sort_values(by="Score", ascending=False).head(SHORTLIST_SIZE))
 
 # -------- INSIGHTS --------
 elif page == "Insights":

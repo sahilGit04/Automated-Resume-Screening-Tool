@@ -7,15 +7,15 @@ from src.extractor import extract_text_from_docx, extract_text_from_pdf
 from src.llm import LLMClient
 from src.processor import clean_text
 from src.prompts import jd_requirements_prompt
-from src.scorer import score_resumes
+from src.scorer import SHORTLIST_SIZE, score_resumes
 from src.schemas import JDRequirements
 
 
 def screen_uploaded_resumes(
     job_description: str,
     uploaded_resumes: Sequence[tuple[str, bytes]],
-    threshold: float = 0.6,
     use_llm: bool = True,
+    top_k: int = SHORTLIST_SIZE,
 ) -> list[dict]:
     """Understand the job description, then rank uploaded resumes."""
     names: list[str] = []
@@ -52,7 +52,7 @@ def screen_uploaded_resumes(
         names,
         texts,
         job_description.lower(),
-        threshold,
+        top_n=top_k,
         jd_requirements=requirements,
     )
     if understanding_warning:

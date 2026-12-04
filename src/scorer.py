@@ -7,6 +7,8 @@ from src.semantic import bert_similarity, get_embedding_warning
 from src.processor import extract_skills, extract_experience, normalize_skill
 from src.schemas import JDRequirements
 
+SHORTLIST_SIZE = 5
+
 
 # -------- TF-IDF --------
 def tfidf_similarity(resumes, jd):
@@ -74,7 +76,7 @@ def score_resumes(
     names,
     resumes,
     jd,
-    top_n=3,
+    top_n=SHORTLIST_SIZE,
     jd_requirements: JDRequirements | None = None,
 ):
 
