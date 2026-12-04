@@ -5,6 +5,7 @@ import streamlit as st
 import pandas as pd
 import requests
 from src.config import get_setting
+from src.cooldown import reserve_ai_run
 
 st.set_page_config(page_title="Automated Resume Screening", layout="wide")
 
@@ -13,6 +14,8 @@ if "results" not in st.session_state:
     st.session_state.results = None
 if "embedding_warning" not in st.session_state:
     st.session_state.embedding_warning = None
+if "jd_warning" not in st.session_state:
+    st.session_state.jd_warning = None
 
 # -------- SIDEBAR --------
 st.sidebar.title("⚙️ ATS Control Panel")
@@ -36,6 +39,21 @@ if run:
         st.sidebar.warning("Provide JD and resumes")
     else:
         try:
+            ai_configured = all(
+                str(get_setting(key, "")).strip()
+                for key in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")
+            )
+            use_llm = True
+            cooldown_warning = None
+            if ai_configured:
+                wait_seconds = reserve_ai_run(st.session_state)
+                if wait_seconds:
+                    use_llm = False
+                    cooldown_warning = (
+                        f"AI cooldown active for {wait_seconds} more seconds; "
+                        "baseline screening still ran."
+                    )
+
             backend_url = get_setting("BACKEND_URL", "").strip().rstrip("/")
             if backend_url:
                 files = [
@@ -45,7 +63,7 @@ if run:
                 response = requests.post(
                     f"{backend_url}/rank",
                     files=files,
-                    data={"jd": jd, "threshold": threshold},
+                    data={"jd": jd, "threshold": threshold, "analyze_jd": use_llm},
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -57,7 +75,9 @@ if run:
                 from src.service import screen_uploaded_resumes
 
                 resumes = [(file.name, file.getvalue()) for file in uploaded_files]
-                results = screen_uploaded_resumes(jd, resumes, threshold)
+                results = screen_uploaded_resumes(
+                    jd, resumes, threshold, use_llm=use_llm
+                )
 
             st.session_state.results = pd.DataFrame(results)
             warnings = [
@@ -68,6 +88,16 @@ if run:
                 if warning
             ]
             st.session_state.embedding_warning = warnings[0] if warnings else None
+            jd_warnings = [
+                warning
+                for warning in st.session_state.results.get(
+                    "JD Understanding Warning", pd.Series(dtype=str)
+                ).dropna()
+                if warning
+            ]
+            st.session_state.jd_warning = (
+                cooldown_warning or (jd_warnings[0] if jd_warnings else None)
+            )
 
         except Exception as e:
             st.sidebar.error(f"Request failed: {e}")
@@ -76,6 +106,8 @@ if run:
 # -------- DASHBOARD --------
 if st.session_state.embedding_warning:
     st.warning(st.session_state.embedding_warning)
+if st.session_state.jd_warning:
+    st.warning(st.session_state.jd_warning)
 
 if page == "Dashboard":
 

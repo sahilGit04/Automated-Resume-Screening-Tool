@@ -4,16 +4,20 @@ from io import BytesIO
 from typing import Sequence
 
 from src.extractor import extract_text_from_docx, extract_text_from_pdf
+from src.llm import LLMClient
 from src.processor import clean_text
+from src.prompts import jd_requirements_prompt
 from src.scorer import score_resumes
+from src.schemas import JDRequirements
 
 
 def screen_uploaded_resumes(
     job_description: str,
     uploaded_resumes: Sequence[tuple[str, bytes]],
     threshold: float = 0.6,
+    use_llm: bool = True,
 ) -> list[dict]:
-    """Extract uploaded resumes in memory and return their ranked results."""
+    """Understand the job description, then rank uploaded resumes."""
     names: list[str] = []
     texts: list[str] = []
 
@@ -29,4 +33,29 @@ def screen_uploaded_resumes(
         names.append(filename)
         texts.append(clean_text(text))
 
-    return score_resumes(names, texts, job_description.lower(), threshold)
+    requirements = None
+    understanding_warning = None
+    if use_llm:
+        try:
+            requirements = LLMClient().generate_json(
+                jd_requirements_prompt(job_description), JDRequirements
+            )
+        except Exception:
+            requirements = None
+        if requirements is None:
+            understanding_warning = (
+                "AI job-description analysis is unavailable; baseline skill "
+                "matching is being used."
+            )
+
+    results = score_resumes(
+        names,
+        texts,
+        job_description.lower(),
+        threshold,
+        jd_requirements=requirements,
+    )
+    if understanding_warning:
+        for result in results:
+            result["JD Understanding Warning"] = understanding_warning
+    return results

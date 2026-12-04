@@ -4,7 +4,8 @@ import numpy as np
 from collections import Counter
 
 from src.semantic import bert_similarity, get_embedding_warning
-from src.processor import extract_skills, extract_experience
+from src.processor import extract_skills, extract_experience, normalize_skill
+from src.schemas import JDRequirements
 
 
 # -------- TF-IDF --------
@@ -35,15 +36,23 @@ def normalize(scores):
 
 
 # -------- SKILL IMPORTANCE --------
-def compute_skill_weights(jd_text, jd_skills):
+def compute_skill_weights(
+    jd_text,
+    jd_skills,
+    must_have_skills=(),
+    nice_to_have_skills=(),
+):
     words = jd_text.split()
     freq = Counter(words)
 
     weights = {}
+    must_have = {normalize_skill(skill) for skill in must_have_skills}
+    nice_to_have = {normalize_skill(skill) for skill in nice_to_have_skills}
     for skill in jd_skills:
         base = 1 + len(skill.split()) * 0.2
         freq_boost = 1 + (freq.get(skill.split()[0], 0) * 0.1)
-        weights[skill] = base * freq_boost
+        priority = 2.0 if skill in must_have else 0.75 if skill in nice_to_have else 1.0
+        weights[skill] = base * freq_boost * priority
 
     return weights
 
@@ -61,7 +70,13 @@ def section_score(text):
 
 
 # -------- MAIN --------
-def score_resumes(names, resumes, jd, top_n=3):
+def score_resumes(
+    names,
+    resumes,
+    jd,
+    top_n=3,
+    jd_requirements: JDRequirements | None = None,
+):
 
     if not names:
         return []
@@ -70,8 +85,19 @@ def score_resumes(names, resumes, jd, top_n=3):
     bert_scores = bert_similarity(resumes, jd)
     embedding_warning = get_embedding_warning()
 
-    jd_skills = extract_skills(jd)
-    skill_weights = compute_skill_weights(jd, jd_skills)
+    must_have_skills = (
+        jd_requirements.must_have_skills if jd_requirements is not None else []
+    )
+    nice_to_have_skills = (
+        jd_requirements.nice_to_have_skills if jd_requirements is not None else []
+    )
+    jd_skills = set(extract_skills(jd))
+    jd_skills.update(normalize_skill(skill) for skill in must_have_skills)
+    jd_skills.update(normalize_skill(skill) for skill in nice_to_have_skills)
+    jd_skills.discard("")
+    skill_weights = compute_skill_weights(
+        jd, jd_skills, must_have_skills, nice_to_have_skills
+    )
 
     raw_scores = []
     meta = []
@@ -80,7 +106,7 @@ def score_resumes(names, resumes, jd, top_n=3):
         text = resumes[i]
 
         # -------- SKILLS --------
-        res_skills = extract_skills(text)
+        res_skills = extract_skills(text, jd_skills)
 
         matched = list(set(res_skills) & set(jd_skills))
         missing = list(set(jd_skills) - set(res_skills))
