@@ -1,175 +1,139 @@
-Automated Resume Screening System
+# Automated Resume Screening System
 
-An AI-powered Applicant Tracking System (ATS) that automates resume screening and candidate ranking using Natural Language Processing (NLP), semantic similarity, and skill-based matching.
+A local recruiter-assistance app that ranks PDF/DOCX resumes against a job description. It combines TF-IDF, semantic embeddings, skill matching, experience signals, and optional structured LLM analysis. The existing hybrid scorer remains the ranking engine; AI output is advisory and should be reviewed by a person.
 
-🚀 Features
-Resume ranking using:
-TF-IDF similarity
-BERT semantic embeddings
-Skill matching
-Experience scoring
-Recruiter-focused dashboard
-Candidate insights & explainability
-Skill gap analysis
-Confidence scoring
-Resume upload support (PDF/DOCX)
-FastAPI backend integration
-Interactive Streamlit UI
-Downloadable screening results
-Offline demo mode with eight synthetic resumes and pre-generated AI analysis
+## Features
 
-🧠 Tech Stack
-Python
-Streamlit
-FastAPI
-Scikit-learn
-Sentence Transformers (BERT)
-Pandas
-NumPy
-PDFPlumber
-python-docx
+- Hybrid ranking: TF-IDF, sentence-transformer embeddings, weighted skill matching, experience, and section signals.
+- JD understanding: structured role, must-have and nice-to-have skills, experience, and responsibilities; must-have skills receive higher score weight.
+- Top-five candidate summaries with fit, strengths, gaps, and evidence snippets verified against the redacted resume text.
+- Five tailored interview questions per shortlisted candidate: three technical, one gap-focused, and one behavioral.
+- Name, email, phone, address, and link redaction before candidate resume text is sent to a live LLM.
+- Baseline ranking continues when the LLM or embedding API is unavailable; the UI displays a warning.
+- **Try demo data** runs eight fictional resumes with pre-generated, schema-validated AI insights and interview questions. Demo analysis works offline and is labeled in the UI.
+- Streamlit dashboard, FastAPI backend, CSV download with AI results, and configurable upload validation.
 
-📂 Project Structure
-Automated-Resume-Screening-Tool/
-│
-├── app.py
-├── api.py
-├── main.py
-├── requirements.txt
-├── README.md
-│
-├── src/
-│   ├── extractor.py
-│   ├── processor.py
-│   ├── scorer.py
-│   ├── semantic.py
-│
-├── screenshots/
-├── sample_resumes/
-└── data/
+## Architecture
 
-⚙️ Installation
-1. Clone Repository
-git clone 
-cd Automated-Resume-Screening-Tool
-2. Create Virtual Environment
-Windows
-python -m venv venv
-venv\Scripts\activate
-3. Install Dependencies
-pip install -r requirements.txt
+```mermaid
+flowchart TD
+    UI[Streamlit UI] -->|BACKEND_URL empty| Service[Shared screening service]
+    UI -->|BACKEND_URL set| API[FastAPI /analyze or /rank]
+    API --> Service
+    Demo[Bundled demo data] --> Service
+    Service --> JDLLM[LLM: structured JD requirements]
+    JDLLM -->|must-have and nice-to-have skills| Scorer[Hybrid baseline scorer]
+    Service --> Scorer
+    Scorer --> Ranked[Ranked candidates]
+    Ranked -->|top five only| Redact[Resume PII redaction]
+    Redact --> CandidateLLM[LLM: candidate analysis and interview questions]
+    CandidateLLM --> Results[Validated results and CSV]
+    Scorer --> Results
+```
 
-▶️ Running the Project
-Step 1: Start FastAPI Backend
-uvicorn api:app --reload
+When demo data is selected, the service uses checked-in pre-generated JSON instead of sending resumes to an LLM. The local embedding model stays on the machine when `EMBEDDING_BACKEND=local`.
 
-Backend runs at:
+## Repository layout
 
-http://127.0.0.1:8000
-Step 2: Start Streamlit Frontend
+```text
+app.py                       Streamlit UI
+api.py                       FastAPI API
+src/service.py               Shared screening flow
+src/scorer.py                Hybrid ranking and top-five decisions
+src/llm.py                   Provider-neutral structured LLM client
+src/redact.py                PII redaction and evidence verification
+src/semantic.py              Local/API embeddings with TF-IDF fallback
+sample_resumes/              Eight fictional resumes, one JD, pre-generated demo JSON
+eval/run_eval.py             Local ranking and LLM evaluation runner
+tests/                       Mocked pytest coverage
+images/                       Dashboard screenshots
+```
 
-Open another terminal:
+## Windows setup
 
-streamlit run app.py
-
-Frontend runs at:
-
-http://localhost:8501
-
-Use **Try demo data** in the sidebar to screen the bundled fictional candidates. Their pre-generated AI insights and interview questions work offline without sending resumes to the LLM.
-
-## Tests
-
-Install the pinned test dependency and run the mocked AI/API tests:
+Use Python 3.11 and PowerShell:
 
 ```powershell
-pip install -r requirements-dev.txt
-python -m pytest tests -q
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-📊 System Workflow
-Streamlit UI
-      ↓
-FastAPI Backend
-      ↓
-Resume Parsing & NLP Processing
-      ↓
-Hybrid Scoring Engine
-      ↓
-Candidate Ranking & Insights
+Edit `.env` to configure the optional live LLM and embedding backend. Keep `.env` private; it is ignored by Git. Configuration can also be provided through Streamlit secrets.
 
-🧮 Scoring Methodology
-The system uses a hybrid ranking approach combining:
+### Live LLM
 
-TF-IDF keyword similarity
-BERT semantic similarity
-Weighted skill matching
-Experience analysis
-Section-aware scoring
-Confidence calibration
+Set these values in `.env` to a provider’s OpenAI-compatible endpoint and model. Choose a provider/model that fits your free-tier requirements; the application does not require a paid service.
 
-Candidates are ranked and shortlisted based on overall relevance to the job description.
-
-## 📸 Screenshots
-
-### 📊 Dashboard
-
-![Dashboard](images/dashboard.png)
-
----
-
-### 🧠 Candidate Insights
-
-![Candidate Insights](images/cand_insights.png)
-
----
-
-### 📈 Score Distribution
-
-![Score Distribution](images/distribution.png)
-
-🎯 Key Highlights
-Explainable AI-based hiring assistance
-Multi-signal candidate evaluation
-Recruiter-friendly analytics dashboard
-Modular backend architecture
-Real-world ATS simulation
-
-🔮 Future Improvements
-Resume preview inside dashboard
-Authentication system
-Database integration
-Cloud deployment
-Advanced recruiter analytics
-
-## Local evaluation
-
-The evaluation runner compares TF-IDF-only ranking, the existing hybrid ranker, and hybrid ranking with JD-aware skills. It expects a manually labeled `eval/labels.csv` with these columns:
-
-```csv
-job_description_file,resume_file,relevance
-data/job_description.txt,resumes/candidate_01.pdf,3
+```dotenv
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+LLM_API_KEY=your_key_here
+LLM_MODEL=your_available_model_id
 ```
 
-Paths are relative to the repository root. Relevance labels must be integers from 0 to 3. The runner extracts text from PDF, DOCX, TXT, or Markdown files. It reports macro Spearman correlation and NDCG@5 across job descriptions. The JD-aware row requires `--with-llm` or a supplied requirements JSON. No evaluation corpus or relevance labels are bundled; fill in your own labels before interpreting ranking metrics.
+The model name is intentionally configured through `LLM_MODEL`; availability and free-tier limits depend on the provider. If these values are empty or a call fails, baseline ranking still works. Demo data uses pre-generated results and does not need an LLM key.
 
-Run ranking metrics locally:
+### Embedding modes
+
+**Local (recommended, free):**
+
+```dotenv
+EMBEDDING_BACKEND=local
+EMBEDDING_MODEL=all-MiniLM-L6-v2
+```
+
+The sentence-transformer model is downloaded on first use if it is not already cached, then inference runs locally. If it cannot be loaded, the app falls back and shows an embedding warning.
+
+**Gemini API:**
+
+```dotenv
+EMBEDDING_BACKEND=api
+EMBEDDING_MODEL=your_available_embedding_model_id
+LLM_API_KEY=your_key_here
+```
+
+This sends text to the configured Gemini embeddings service. The app batches and caches vectors in memory. If the API fails or reaches quota, TF-IDF remains available and the UI shows a warning. Provider model identifiers and free quotas can change; use a currently supported embedding model from your provider.
+
+### Run the app
+
+For in-process screening, leave `BACKEND_URL` empty and run:
+
+```powershell
+streamlit run app.py
+```
+
+To use the FastAPI backend, set `BACKEND_URL=http://127.0.0.1:8000` in `.env`, then start these in separate terminals:
+
+```powershell
+uvicorn api:app --reload
+```
+
+```powershell
+streamlit run app.py
+```
+
+The API exposes `GET /health`, `POST /analyze`, and the compatible `POST /rank` route. Uploads accept PDF/DOCX, with defaults of 5 MB per file and 20 files per run. Configure `MAX_FILE_MB` and `MAX_FILES_PER_RUN` in `.env` to change those limits.
+
+In Streamlit, enter a job description, upload resumes, and click **Run Screening**. The default-on **Use AI analysis** toggle controls live AI calls. **Try demo data** loads the bundled Data Analyst role and eight fictional resumes. Demo output is marked as pre-generated.
+
+## Evaluation
+
+The runner compares TF-IDF-only, hybrid, and hybrid plus JD-aware skill rankings. It expects a human-labeled `eval/labels.csv` with `job_description_file,resume_file,relevance` columns. Paths are relative to the repository root; relevance is an integer from 0 to 3. The evaluation dataset and labels are not included, so ranking scores remain unmeasured until labels are supplied.
 
 ```powershell
 python eval/run_eval.py
 ```
 
-To also measure schema-valid LLM outputs, verified evidence snippets, and average candidate-analysis latency, configure the free-tier LLM environment variables and opt in explicitly:
+To also collect LLM JSON-validity, evidence-verification, and average candidate-analysis latency metrics, configure the live LLM and opt in:
 
 ```powershell
 python eval/run_eval.py --with-llm
 ```
 
-LLM evaluation makes one JD requirements call per job description and candidate-analysis calls for up to five candidates per job description. It uses the configured LLM cache and may use free-tier quota. You can provide pre-parsed JD requirements instead with `--requirements-json path\to\requirements.json`; the JSON maps each job-description path (or filename) to a `JDRequirements` object.
+This makes one JD-requirements call per job description and analysis calls for up to five candidates per JD. It can consume free-tier quota. Alternatively, `--requirements-json path\to\requirements.json` supplies pre-parsed JD requirements without a JD parsing call. The runner prints a Markdown table for the README.
 
-LLM JSON-validity is the fraction of JD requirements and candidate-analysis responses that pass Pydantic validation. Evidence verification is the fraction of emitted evidence snippets found verbatim in the redacted resume. Average candidate latency covers candidate-analysis calls, including failures, and excludes JD parsing.
-
-The current report is a template because no human relevance labels have been supplied yet:
+LLM JSON-validity is the fraction of JD requirements and candidate analyses passing Pydantic validation. Evidence verification is the fraction of generated evidence snippets found verbatim in the redacted resume. Average latency includes candidate-analysis attempts, including failures, and excludes JD parsing.
 
 | System | Spearman (macro) | NDCG@5 (macro) | LLM JSON-validity | Evidence verification | Avg candidate latency |
 |---|---:|---:|---:|---:|---:|
@@ -177,7 +141,45 @@ The current report is a template because no human relevance labels have been sup
 | Hybrid | Not measured: labels missing | Not measured: labels missing | Not run (--with-llm) | Not run (--with-llm) | Not run (--with-llm) |
 | Hybrid + JD-aware skills | Not measured: labels missing | Not measured: labels missing | Not run (--with-llm) | Not run (--with-llm) | Not run (--with-llm) |
 
+## Tests
 
-👨‍💻 Author
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest tests -q
+```
+
+The test suite mocks LLM, embedding, and HTTP calls; it does not consume API quota.
+
+## Limitations and bias
+
+- Resume parsing and skill detection use text extraction and simple matching. Columns, tables, unusual formatting, abbreviations, or missing skill wording can reduce accuracy.
+- PII redaction uses regex and simple rules. It can miss unusual formats; review privacy requirements before sending real resumes to a third party.
+- LLM summaries can be incomplete or wrong. Evidence snippets are checked for exact text, but that check does not prove the interpretation is correct.
+- The score reflects the configured signals and job description, not a validated measure of job performance. Resume writing style and access to opportunities can affect the signals.
+- Skills and experience criteria may disadvantage nontraditional career paths. Do not use the ranking as an automatic rejection or hiring decision; a human must review candidates consistently and fairly.
+- Do not use protected characteristics or proxy criteria to make hiring decisions. The model prompt instructs the LLM not to infer or mention sensitive traits, but prompt instructions are not a complete bias safeguard.
+- Demo analyses are fictional examples and are pre-generated; they do not demonstrate live LLM availability or guarantee hiring quality.
+
+## Screenshots
+
+Screenshots live in `images/` (the repository folder is `images`, not `screenshots`).
+
+### Dashboard
+
+![Dashboard](images/dashboard.png)
+
+### Candidate insights
+
+![Candidate insights](images/cand_insights.png)
+
+### Score distribution
+
+![Score distribution](images/distribution.png)
+
+## Live demo
+
+**Live demo:** [Add the live demo URL here](#live-demo)
+
+## Author
 
 Sahil
