@@ -1,0 +1,11 @@
+SYNTHETIC EVALUATION RESUME 13
+Role: Security Operations Analyst
+Summary: Three years monitoring alerts and investigating security events.
+Skills: SIEM, Splunk, incident response, Python, Linux, networking, log analysis
+Experience: SOC Analyst, 2023 to present
+- Triaged endpoint and network alerts using SIEM dashboards.
+- Collected event timelines and escalated incidents with supporting evidence.
+- Wrote Python scripts to normalize sample log files for investigations.
+Projects:
+- Documented a repeatable checklist for phishing alert triage.
+Education: BSc Cybersecurity

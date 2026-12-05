@@ -1,0 +1,11 @@
+SYNTHETIC EVALUATION RESUME 20
+Role: Marketing Analyst
+Summary: Two years analyzing digital campaign performance and content reach.
+Skills: Excel, social media, SEO, communication, Google Analytics, reporting, SQL basics
+Experience: Marketing Analyst, 2024 to present
+- Prepared monthly channel summaries and presented campaign trends.
+- Used spreadsheet formulas to compare campaign reach and conversion rates.
+- Coordinated content calendars with design and sales teams.
+Projects:
+- Created a dashboard mockup for campaign engagement metrics.
+Education: BBA Marketing

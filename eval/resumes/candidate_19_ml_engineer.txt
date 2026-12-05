@@ -1,0 +1,11 @@
+SYNTHETIC EVALUATION RESUME 19
+Role: Machine Learning Engineer
+Summary: Three years developing and monitoring predictive models.
+Skills: Python, machine learning, scikit-learn, pandas, NumPy, statistics, SQL, model evaluation
+Experience: ML Engineer, 2023 to present
+- Trained classification models and compared precision and recall across baselines.
+- Prepared datasets with pandas and NumPy and added reproducible training scripts.
+- Used SQL to build feature tables for customer risk analysis.
+Projects:
+- Evaluated model drift on a synthetic monthly dataset.
+Education: MSc Data Science

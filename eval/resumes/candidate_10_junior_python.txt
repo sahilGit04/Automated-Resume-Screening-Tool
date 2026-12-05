@@ -1,0 +1,11 @@
+SYNTHETIC EVALUATION RESUME 10
+Role: Junior Python Developer
+Summary: One year of internship and project experience building small Python applications.
+Skills: Python, Flask, SQLite, SQL, HTML, Git, unittest, REST APIs
+Experience: Software Intern, 2025
+- Implemented Flask endpoints for a student scheduling application.
+- Wrote unit tests for input validation and database helper functions.
+- Used SQL queries to filter and update application records.
+Projects:
+- Built a small REST API with pagination and error handling.
+Education: BSc Information Systems

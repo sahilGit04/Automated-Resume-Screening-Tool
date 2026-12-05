@@ -69,6 +69,11 @@ def main() -> int:
         return 0
 
     groups = load_labelled_groups(args.labels)
+    if not groups:
+        print(f"No relevance values have been filled in {args.labels} yet.")
+        print("Fill the relevance column with 0, 1, 2, or 3, then rerun this command.")
+        print_report({}, {}, llm_mode=args.with_llm, no_labels=True)
+        return 0
     requirements_map = load_requirements(args.requirements_json)
     llm_client = LLMClient() if args.with_llm else None
     llm_stats = LLMStats()
@@ -81,7 +86,7 @@ def main() -> int:
         names = [f"{index}:{row['resume_file'].name}" for index, row in enumerate(rows)]
         resume_texts = [clean_text(read_text(row["resume_file"])) for row in rows]
         relevance = [row["relevance"] for row in rows]
-        requirements = requirements_map.get(str(jd_path.relative_to(REPO_ROOT)))
+        requirements = requirements_map.get(jd_path.relative_to(REPO_ROOT).as_posix())
         if requirements is None:
             requirements = requirements_map.get(jd_path.name)
 
@@ -171,17 +176,18 @@ def load_labelled_groups(labels_path: Path) -> dict[Path, list[dict[str, Any]]]:
         for line_number, row in enumerate(reader, start=2):
             jd_path = resolve_repo_path(row["job_description_file"])
             resume_path = resolve_repo_path(row["resume_file"])
+            if not jd_path.is_file() or not resume_path.is_file():
+                raise FileNotFoundError(f"Missing JD or resume referenced on CSV line {line_number}.")
+            relevance_text = (row.get("relevance") or "").strip()
+            if not relevance_text:
+                continue
             try:
-                relevance = int(row["relevance"])
+                relevance = int(relevance_text)
             except (TypeError, ValueError) as error:
                 raise ValueError(f"Invalid relevance on CSV line {line_number}.") from error
             if relevance not in range(4):
                 raise ValueError(f"Relevance must be 0, 1, 2, or 3 (line {line_number}).")
-            if not jd_path.is_file() or not resume_path.is_file():
-                raise FileNotFoundError(f"Missing JD or resume referenced on CSV line {line_number}.")
             groups[jd_path].append({"resume_file": resume_path, "relevance": relevance})
-    if not groups:
-        raise ValueError(f"No labelled rows found in {labels_path}.")
     return dict(groups)
 
 

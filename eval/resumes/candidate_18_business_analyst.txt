@@ -1,0 +1,11 @@
+SYNTHETIC EVALUATION RESUME 18
+Role: Business Analyst
+Summary: Four years translating operational needs into reports and requirements.
+Skills: SQL, Excel, Power BI, requirements gathering, communication, process mapping
+Experience: Business Analyst, 2022 to present
+- Wrote SQL queries for recurring revenue and support reports.
+- Built Excel and Power BI summaries for stakeholder review.
+- Facilitated workshops and documented acceptance criteria.
+Projects:
+- Mapped a customer onboarding workflow and identified manual handoffs.
+Education: BA Business Administration

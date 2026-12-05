@@ -1,0 +1,11 @@
+SYNTHETIC EVALUATION RESUME 15
+Role: IT Support Technician
+Summary: Two years providing workstation and account support.
+Skills: Windows, Linux, networking, access management, Excel, basic SQL, ticketing
+Experience: IT Support Technician, 2024 to present
+- Resolved account access, laptop, and connectivity support tickets.
+- Used basic SQL queries to confirm records during support investigations.
+- Maintained clear incident notes and escalated recurring patterns.
+Projects:
+- Prepared a monthly support trend report from ticket exports.
+Education: Diploma in Information Technology

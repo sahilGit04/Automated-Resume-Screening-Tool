@@ -119,7 +119,7 @@ In Streamlit, enter a job description, upload resumes, and click **Run Screening
 
 ## Evaluation
 
-The runner compares TF-IDF-only, hybrid, and hybrid plus JD-aware skill rankings. It expects a human-labeled `eval/labels.csv` with `job_description_file,resume_file,relevance` columns. Paths are relative to the repository root; relevance is an integer from 0 to 3. The evaluation dataset and labels are not included, so ranking scores remain unmeasured until labels are supplied.
+The runner compares TF-IDF-only, hybrid, and hybrid plus JD-aware skill rankings. `eval/` contains 20 fictional resumes, three job descriptions, and a 60-row `labels.csv` template. Fill the `relevance` column with a human-assigned integer from 0 to 3; see [eval/README.md](eval/README.md) for the rubric. Paths are relative to the repository root. Ranking scores remain unmeasured until relevance labels are supplied.
 
 ```powershell
 python eval/run_eval.py

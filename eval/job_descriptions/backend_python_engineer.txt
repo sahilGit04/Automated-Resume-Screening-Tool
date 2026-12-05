@@ -1,0 +1,5 @@
+Backend Python Engineer
+
+We are seeking an engineer with at least 2 years building reliable Python services. Must-have skills are Python, REST API design, SQL databases, automated testing, and Git. Experience with FastAPI or Flask, Docker, and observability is preferred.
+
+Responsibilities include designing API endpoints, validating requests, maintaining database-backed services, writing automated tests, and investigating performance issues with product and QA teams.
