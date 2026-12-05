@@ -78,6 +78,15 @@ http://localhost:8501
 
 Use **Try demo data** in the sidebar to screen the bundled fictional candidates. Their pre-generated AI insights and interview questions work offline without sending resumes to the LLM.
 
+## Tests
+
+Install the pinned test dependency and run the mocked AI/API tests:
+
+```powershell
+pip install -r requirements-dev.txt
+python -m pytest tests -q
+```
+
 📊 System Workflow
 Streamlit UI
       ↓

@@ -4,9 +4,9 @@ os.environ["TRANSFORMERS_NO_TORCHVISION"] = "1"
 
 import streamlit as st
 import pandas as pd
-import requests
 from src.config import get_setting
 from src.cooldown import reserve_ai_run
+from src.client import run_screening
 from src.scorer import SHORTLIST_SIZE
 
 st.set_page_config(page_title="Automated Resume Screening", layout="wide")
@@ -94,39 +94,13 @@ if run_demo or run_uploaded:
                         "baseline screening still ran."
                     )
 
-            backend_url = get_setting("BACKEND_URL", "").strip().rstrip("/")
-            if backend_url:
-                files = [
-                    ("files", (filename, content, "application/pdf"))
-                    for filename, content in run_resumes
-                ]
-                response = requests.post(
-                    f"{backend_url}/analyze",
-                    files=files,
-                    data={
-                        "jd": run_jd,
-                        "top_k": SHORTLIST_SIZE,
-                        "analyze_jd": use_llm,
-                        "demo_mode": run_demo,
-                    },
-                    timeout=180,
-                )
-                response.raise_for_status()
-                data = response.json()
-                if "error" in data:
-                    st.sidebar.error(data["error"])
-                    st.stop()
-                results = data["results"]
-            else:
-                from src.service import screen_uploaded_resumes
-
-                results = screen_uploaded_resumes(
-                    run_jd,
-                    run_resumes,
-                    use_llm=use_llm,
-                    top_k=SHORTLIST_SIZE,
-                    demo_mode=run_demo,
-                )
+            results = run_screening(
+                run_jd,
+                run_resumes,
+                use_llm=use_llm,
+                top_k=SHORTLIST_SIZE,
+                demo_mode=run_demo,
+            )
 
             st.session_state.results = pd.DataFrame(results)
             st.session_state.demo_mode_active = bool(run_demo and use_llm)
