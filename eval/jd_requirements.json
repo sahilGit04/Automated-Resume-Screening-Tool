@@ -1,0 +1,69 @@
+{
+  "sample_resumes/job_description_data_analyst.txt": {
+    "role_title": "Data Analyst",
+    "must_have_skills": [
+      "Python",
+      "SQL",
+      "machine learning",
+      "data analysis",
+      "statistics",
+      "pandas",
+      "NumPy"
+    ],
+    "nice_to_have_skills": [
+      "Excel",
+      "Power BI",
+      "Tableau",
+      "communication"
+    ],
+    "minimum_experience_years": 2.0,
+    "key_responsibilities": [
+      "Clean, validate, and analyze structured datasets using Python and SQL.",
+      "Apply statistical and machine learning methods to identify trends and support decisions.",
+      "Build clear visualizations and Power BI dashboards for business teams.",
+      "Explain findings, limitations, and recommendations to technical and nontechnical partners."
+    ]
+  },
+  "eval/job_descriptions/backend_python_engineer.txt": {
+    "role_title": "Backend Python Engineer",
+    "must_have_skills": [
+      "Python",
+      "REST API design",
+      "SQL databases",
+      "automated testing",
+      "Git"
+    ],
+    "nice_to_have_skills": [
+      "FastAPI",
+      "Flask",
+      "Docker",
+      "observability"
+    ],
+    "minimum_experience_years": 2.0,
+    "key_responsibilities": [
+      "Design API endpoints and validate requests.",
+      "Maintain database-backed services and automated tests.",
+      "Investigate performance issues with product and QA teams."
+    ]
+  },
+  "eval/job_descriptions/security_operations_analyst.txt": {
+    "role_title": "Security Operations Analyst",
+    "must_have_skills": [
+      "SIEM alert triage",
+      "incident documentation",
+      "log analysis",
+      "networking",
+      "Linux"
+    ],
+    "nice_to_have_skills": [
+      "Python scripting",
+      "Splunk"
+    ],
+    "minimum_experience_years": 2.0,
+    "key_responsibilities": [
+      "Review alerts, collect evidence, and escalate incidents.",
+      "Support vulnerability remediation.",
+      "Improve repeatable investigation procedures with engineering teams."
+    ]
+  }
+}
