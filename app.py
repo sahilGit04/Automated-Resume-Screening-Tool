@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 os.environ["TRANSFORMERS_NO_TORCHVISION"] = "1"
 
 import streamlit as st
@@ -7,7 +6,7 @@ import pandas as pd
 from src.config import get_setting
 from src.cooldown import reserve_ai_run
 from src.client import run_screening
-from src.scorer import SHORTLIST_SIZE
+from src.scorer import MIN_SCORE, SHORTLIST_SIZE
 
 st.set_page_config(page_title="Automated Resume Screening", layout="wide")
 
@@ -31,8 +30,6 @@ if "jd_warning" not in st.session_state:
     st.session_state.jd_warning = None
 if "ai_warning" not in st.session_state:
     st.session_state.ai_warning = None
-if "demo_mode_active" not in st.session_state:
-    st.session_state.demo_mode_active = False
 
 # -------- SIDEBAR --------
 st.sidebar.title("⚙️ ATS Control Panel")
@@ -40,7 +37,9 @@ st.sidebar.title("⚙️ ATS Control Panel")
 page = st.sidebar.radio("Navigation", ["Dashboard", "Insights", "About"])
 
 jd = st.sidebar.text_area("📄 Job Description", height=200)
-st.sidebar.caption(f"Top {SHORTLIST_SIZE} candidates will be shortlisted.")
+st.sidebar.caption(
+    f"Up to {SHORTLIST_SIZE} candidates scoring {MIN_SCORE:.2f}+ will be shortlisted."
+)
 use_ai = st.sidebar.toggle("Use AI analysis", value=True)
 
 uploaded_files = st.sidebar.file_uploader(
@@ -49,98 +48,78 @@ uploaded_files = st.sidebar.file_uploader(
     type=["pdf", "docx"]
 )
 
-run_demo = st.sidebar.button("✨ Try demo data")
-st.sidebar.caption("Loads eight bundled fictional resumes and a sample Data Analyst role.")
 run_uploaded = st.sidebar.button("🚀 Run Screening")
 
 # -------- API CALL --------
-if run_demo or run_uploaded:
-    if run_demo:
-        sample_dir = Path(__file__).resolve().parent / "sample_resumes"
-        demo_jd_path = sample_dir / "job_description_data_analyst.txt"
-        try:
-            run_jd = demo_jd_path.read_text(encoding="utf-8")
-            run_resumes = [
-                (path.name, path.read_bytes())
-                for path in sorted(sample_dir.glob("resume_*.pdf"))
-            ]
-        except OSError as error:
-            st.sidebar.error(f"Could not load demo data: {error}")
-            st.stop()
-        if not run_resumes:
-            st.sidebar.error("No bundled demo resumes were found.")
-            st.stop()
-    elif not jd or not uploaded_files:
+if run_uploaded:
+    if not jd or not uploaded_files:
         st.sidebar.warning("Provide JD and resumes")
         st.stop()
     else:
         run_jd = jd
         run_resumes = [(file.name, file.getvalue()) for file in uploaded_files]
 
-    if run_demo or run_uploaded:
-        try:
-            ai_configured = all(
-                str(get_setting(key, "")).strip()
-                for key in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")
-            )
-            use_llm = use_ai
-            cooldown_warning = None
-            if use_llm and ai_configured and not run_demo:
-                wait_seconds = reserve_ai_run(st.session_state)
-                if wait_seconds:
-                    use_llm = False
-                    cooldown_warning = (
-                        f"AI cooldown active for {wait_seconds} more seconds; "
-                        "baseline screening still ran."
-                    )
+    try:
+        ai_configured = all(
+            str(get_setting(key, "")).strip()
+            for key in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")
+        )
+        use_llm = use_ai
+        cooldown_warning = None
+        if use_llm and ai_configured:
+            wait_seconds = reserve_ai_run(st.session_state)
+            if wait_seconds:
+                use_llm = False
+                cooldown_warning = (
+                    f"AI cooldown active for {wait_seconds} more seconds; "
+                    "baseline screening still ran."
+                )
 
-            results = run_screening(
-                run_jd,
-                run_resumes,
-                use_llm=use_llm,
-                top_k=SHORTLIST_SIZE,
-                demo_mode=run_demo,
-            )
+        results = run_screening(
+            run_jd,
+            run_resumes,
+            use_llm=use_llm,
+            top_k=SHORTLIST_SIZE,
+        )
 
-            st.session_state.results = pd.DataFrame(results)
-            st.session_state.demo_mode_active = bool(run_demo and use_llm)
-            warnings = [
-                warning
-                for warning in st.session_state.results.get(
-                    "Embedding Warning", pd.Series(dtype=str)
-                ).dropna()
-                if warning
-            ]
-            st.session_state.embedding_warning = warnings[0] if warnings else None
-            jd_warnings = [
-                warning
-                for warning in st.session_state.results.get(
-                    "JD Understanding Warning", pd.Series(dtype=str)
-                ).dropna()
-                if warning
-            ]
-            st.session_state.jd_warning = (
-                cooldown_warning or (jd_warnings[0] if jd_warnings else None)
-            )
-            ai_warnings = [
-                warning
-                for warning in st.session_state.results.get(
-                    "AI Explanation Warning", pd.Series(dtype=str)
-                ).dropna()
-                if warning
-            ]
-            ai_warnings.extend(
-                warning
-                for warning in st.session_state.results.get(
-                    "Interview Questions Warning", pd.Series(dtype=str)
-                ).dropna()
-                if warning
-            )
-            st.session_state.ai_warning = ai_warnings[0] if ai_warnings else None
+        st.session_state.results = pd.DataFrame(results)
+        warnings = [
+            warning
+            for warning in st.session_state.results.get(
+                "Embedding Warning", pd.Series(dtype=str)
+            ).dropna()
+            if warning
+        ]
+        st.session_state.embedding_warning = warnings[0] if warnings else None
+        jd_warnings = [
+            warning
+            for warning in st.session_state.results.get(
+                "JD Understanding Warning", pd.Series(dtype=str)
+            ).dropna()
+            if warning
+        ]
+        st.session_state.jd_warning = (
+            cooldown_warning or (jd_warnings[0] if jd_warnings else None)
+        )
+        ai_warnings = [
+            warning
+            for warning in st.session_state.results.get(
+                "AI Explanation Warning", pd.Series(dtype=str)
+            ).dropna()
+            if warning
+        ]
+        ai_warnings.extend(
+            warning
+            for warning in st.session_state.results.get(
+                "Interview Questions Warning", pd.Series(dtype=str)
+            ).dropna()
+            if warning
+        )
+        st.session_state.ai_warning = ai_warnings[0] if ai_warnings else None
 
-        except Exception as e:
-            st.sidebar.error(f"Request failed: {e}")
-            st.stop()
+    except Exception as e:
+        st.sidebar.error(f"Request failed: {e}")
+        st.stop()
 
 # -------- DASHBOARD --------
 if st.session_state.embedding_warning:
@@ -149,20 +128,7 @@ if st.session_state.jd_warning:
     st.warning(st.session_state.jd_warning)
 if st.session_state.ai_warning:
     st.warning(st.session_state.ai_warning)
-if st.session_state.demo_mode_active:
-    st.caption("Demo mode: the candidate AI insights and interview questions are pre-generated.")
-if use_ai and st.session_state.demo_mode_active:
-    st.info(
-        "AI output is advisory. A human must make the final decision. "
-        "This demo uses pre-generated AI analysis stored with the sample data; "
-        "resume text is not sent to a third-party LLM."
-    )
-elif use_ai:
-    st.info(
-        "AI output is advisory. A human must make the final decision. "
-        "Resume text is sent to a third-party LLM with personal details redacted."
-    )
-else:
+if not use_ai:
     st.caption("AI analysis is off; only the baseline ranking is being used.")
 
 if page == "Dashboard":
@@ -197,7 +163,9 @@ if page == "Dashboard":
     # -------- FILTER --------
     st.subheader("🔍 Filter")
 
-    decision_filter = st.selectbox("Decision", ["All", "Shortlisted", "Rejected"])
+    decision_filter = st.selectbox(
+        "Decision", ["All", "Shortlisted", "Below minimum score", "Rejected"]
+    )
 
     filtered_df = df.copy()
     if decision_filter != "All":
@@ -241,9 +209,9 @@ if page == "Dashboard":
 
     # -------- TOP --------
     st.subheader(f"🏆 Top {SHORTLIST_SIZE} Candidates")
-    top_candidates = df.sort_values(by="Score", ascending=False).head(SHORTLIST_SIZE)
+    top_candidates = df[df["Decision"] == "Shortlisted"].head(SHORTLIST_SIZE)
     if top_candidates.empty:
-        st.caption("No candidates to display yet.")
+        st.caption("No candidate met the minimum score.")
     for rank, (_, candidate) in enumerate(top_candidates.iterrows(), start=1):
         with st.container(border=True):
             rank_col, name_col, score_col, skills_col, decision_col = st.columns(
@@ -287,7 +255,7 @@ elif page == "Insights":
         if row["Decision"] == "Shortlisted":
             st.success("✅ Shortlisted")
         else:
-            st.error("❌ Rejected")
+            st.error(f"❌ {row['Decision']}")
 
     # -------- RIGHT: DETAILS --------
     with col2:
@@ -311,9 +279,6 @@ elif page == "Insights":
     ai_analysis = row.get("AI Analysis")
     if isinstance(ai_analysis, dict):
         st.subheader("🤖 AI Insights")
-        source_label = row.get("AI Analysis Source")
-        if source_label:
-            st.info(source_label)
         st.caption("AI assessment for shortlisted candidates; evidence is checked against the resume.")
         st.markdown(f"**Fit:** {ai_analysis['fit']}\n\n{ai_analysis['summary']}")
         st.markdown("**Strengths**")
@@ -332,9 +297,6 @@ elif page == "Insights":
     interview_questions = row.get("Interview Questions")
     if isinstance(interview_questions, dict):
         st.subheader("🎤 Tailored Interview Questions")
-        question_source = row.get("Interview Questions Source")
-        if question_source:
-            st.caption(question_source)
         st.markdown("**Technical questions**")
         for question in interview_questions["technical_questions"]:
             st.markdown(f"- {question}")

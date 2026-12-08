@@ -1,5 +1,0 @@
-Security Operations Analyst
-
-We are seeking an analyst with at least 2 years monitoring and investigating security events. Must-have skills are SIEM alert triage, incident documentation, log analysis, networking fundamentals, and Linux. Python scripting and Splunk are preferred.
-
-Responsibilities include reviewing alerts, collecting evidence, escalating incidents, supporting vulnerability remediation, and improving repeatable investigation procedures with engineering teams.

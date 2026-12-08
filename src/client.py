@@ -15,7 +15,6 @@ def run_screening(
     *,
     use_llm: bool = True,
     top_k: int = SHORTLIST_SIZE,
-    demo_mode: bool = False,
 ) -> list[dict]:
     """Run screening through BACKEND_URL when set, otherwise in-process."""
     backend_url = str(get_setting("BACKEND_URL", "")).strip().rstrip("/")
@@ -27,7 +26,6 @@ def run_screening(
             uploaded_resumes,
             use_llm=use_llm,
             top_k=top_k,
-            demo_mode=demo_mode,
         )
 
     files = [
@@ -48,7 +46,6 @@ def run_screening(
             "jd": job_description,
             "top_k": top_k,
             "analyze_jd": use_llm,
-            "demo_mode": demo_mode,
         },
         timeout=180,
     )

@@ -18,7 +18,7 @@ _CACHE_LOCK = Lock()
 _CACHE_LIMIT = 512
 
 
-def bert_similarity(resumes: list[str], jd: str) -> np.ndarray:
+def embedding_similarity(resumes: list[str], jd: str) -> np.ndarray:
     """Return semantic scores, falling back to TF-IDF if embeddings fail."""
     _WARNING.set(None)
     if not resumes:
@@ -52,6 +52,7 @@ def get_embedding_warning() -> str | None:
 
 
 def _local_similarity(resumes: list[str], jd: str, model_name: str) -> np.ndarray:
+    """Encode resumes and the JD locally, then compare their vector directions."""
     if not model_name:
         raise ValueError("EMBEDDING_MODEL is empty.")
     model = _load_local_model(model_name)
@@ -70,6 +71,7 @@ def _load_local_model(model_name: str):
 
 
 def _create_local_model(model_name: str):
+    """Import and construct the sentence-transformer model on demand."""
     from sentence_transformers import SentenceTransformer
 
     return SentenceTransformer(model_name)
@@ -77,16 +79,19 @@ def _create_local_model(model_name: str):
 
 @lru_cache(maxsize=1)
 def _streamlit_local_model_loader():
+    """Return a Streamlit-cached loader for the local embedding model."""
     import streamlit as st
 
     @st.cache_resource(show_spinner=False)
     def load_model(model_name: str):
+        """Reuse one model instance across Streamlit reruns."""
         return _create_local_model(model_name)
 
     return load_model
 
 
 def _api_similarity(resumes: list[str], jd: str, model_name: str) -> np.ndarray:
+    """Request configured API embeddings and compare each with the JD."""
     if not model_name:
         raise ValueError("EMBEDDING_MODEL is required when EMBEDDING_BACKEND=api.")
     api_key = str(get_setting("LLM_API_KEY", "")).strip()
@@ -100,6 +105,7 @@ def _api_similarity(resumes: list[str], jd: str, model_name: str) -> np.ndarray:
 def _get_api_embeddings(
     texts: list[str], model_name: str, api_key: str
 ) -> np.ndarray:
+    """Fetch missing vectors and reuse cached vectors for repeated text."""
     keys = [(model_name, sha256(text.encode("utf-8")).hexdigest()) for text in texts]
     missing: OrderedDict[tuple[str, str], str] = OrderedDict()
     with _CACHE_LOCK:
@@ -131,6 +137,7 @@ def _get_api_embeddings(
 def _request_api_embeddings(
     texts: list[str], model_name: str, api_key: str
 ) -> list[list[float]]:
+    """Send one batch of text inputs to the Gemini embedding endpoint."""
     from google import genai
     from google.genai import types
 
@@ -144,6 +151,7 @@ def _request_api_embeddings(
 
 @lru_cache(maxsize=1)
 def _get_genai_client(api_key: str):
+    """Return a cached Gemini client, using Streamlit caching when active."""
     if _has_streamlit_context():
         return _streamlit_genai_client_loader()(api_key)
     from google import genai
@@ -153,17 +161,20 @@ def _get_genai_client(api_key: str):
 
 @lru_cache(maxsize=1)
 def _streamlit_genai_client_loader():
+    """Return a Streamlit-cached factory for Gemini clients."""
     import streamlit as st
     from google import genai
 
     @st.cache_resource(show_spinner=False)
     def load_client(api_key: str):
+        """Reuse a Gemini client with the supplied API key."""
         return genai.Client(api_key=api_key)
 
     return load_client
 
 
 def _has_streamlit_context() -> bool:
+    """Check whether code is running inside a Streamlit script rerun."""
     if "streamlit" not in sys.modules:
         return False
     try:
@@ -175,6 +186,7 @@ def _has_streamlit_context() -> bool:
 
 
 def _tfidf_fallback(resumes: list[str], jd: str) -> np.ndarray:
+    """Use word overlap as a semantic-score substitute when embeddings fail."""
     from sklearn.feature_extraction.text import TfidfVectorizer
 
     vectors = TfidfVectorizer().fit_transform([*resumes, jd])
@@ -182,6 +194,7 @@ def _tfidf_fallback(resumes: list[str], jd: str) -> np.ndarray:
 
 
 def _is_quota_error(error: Exception) -> bool:
+    """Recognize common provider quota and rate-limit errors."""
     status_code = getattr(error, "status_code", None)
     message = str(error).lower()
     return status_code == 429 or any(

@@ -8,6 +8,7 @@ SKILLS_DB = [
 ]
 
 def clean_text(text):
+    """Lowercase text and replace punctuation with spaces."""
     text = text.lower()
     text = re.sub(r'[^a-zA-Z0-9\s]', ' ', text)
     return text
@@ -45,6 +46,7 @@ def extract_skills(text: str, additional_skills: Iterable[str] = ()) -> list[str
     return list(set(found))
 
 def extract_experience(text):
+    """Return the largest whole-year experience value mentioned in text."""
     matches = re.findall(r'(\d+)\+?\s*(years|year)', text.lower())
     if matches:
         return max(int(m[0]) for m in matches)

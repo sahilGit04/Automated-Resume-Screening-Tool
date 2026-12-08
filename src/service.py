@@ -1,9 +1,6 @@
 """Shared resume screening operations used by the API and UI."""
 
-import hashlib
-import json
 from io import BytesIO
-from pathlib import Path
 from typing import Sequence
 
 from src.extractor import extract_text_from_docx, extract_text_from_pdf
@@ -25,7 +22,6 @@ def screen_uploaded_resumes(
     uploaded_resumes: Sequence[tuple[str, bytes]],
     use_llm: bool = True,
     top_k: int = SHORTLIST_SIZE,
-    demo_mode: bool = False,
 ) -> list[dict]:
     """Understand the job description, then rank uploaded resumes."""
     validate_uploads(uploaded_resumes)
@@ -44,46 +40,16 @@ def screen_uploaded_resumes(
         names.append(filename)
         texts.append(text)
 
-    demo_bundle = _load_demo_bundle()
-    resume_hashes = {
-        filename: hashlib.sha256(content).hexdigest()
-        for filename, content in uploaded_resumes
-    }
-    demo_candidates_by_hash = {
-        candidate["resume_sha256"]: candidate
-        for candidate in (demo_bundle or {}).get("candidates", {}).values()
-    }
-    demo_jd_hash = (demo_bundle or {}).get("job_description_sha256")
-    current_jd_hash = hashlib.sha256(job_description.strip().encode("utf-8")).hexdigest()
-    is_demo_set = bool(
-        demo_bundle
-        and current_jd_hash == demo_jd_hash
-        and uploaded_resumes
-        and all(digest in demo_candidates_by_hash for digest in resume_hashes.values())
-    )
-    if demo_mode and not is_demo_set:
-        raise ValueError("Demo mode requires the bundled demo job description and resumes.")
-
     requirements = None
     understanding_warning = None
-    requirements_source = None
-    demo_fallback_all_candidates = False
     llm_client = LLMClient() if use_llm else None
     if use_llm:
-        if demo_mode:
-            requirements = JDRequirements.model_validate(demo_bundle["jd_requirements"])
-            requirements_source = "Pre-generated demo analysis"
-        else:
-            try:
-                requirements = llm_client.generate_json(
-                    jd_requirements_prompt(job_description), JDRequirements
-                )
-            except Exception:
-                requirements = None
-            if requirements is None and is_demo_set:
-                requirements = JDRequirements.model_validate(demo_bundle["jd_requirements"])
-                requirements_source = "Pre-generated demo fallback"
-                demo_fallback_all_candidates = True
+        try:
+            requirements = llm_client.generate_json(
+                jd_requirements_prompt(job_description), JDRequirements
+            )
+        except Exception:
+            requirements = None
         if requirements is None:
             understanding_warning = (
                 "AI job-description analysis is unavailable; baseline skill "
@@ -100,8 +66,6 @@ def screen_uploaded_resumes(
     for result in results:
         if understanding_warning:
             result["JD Understanding Warning"] = understanding_warning
-        if requirements_source:
-            result["JD Understanding Source"] = requirements_source
         if result.get("Decision") != "Shortlisted":
             continue
         if llm_client is None:
@@ -111,31 +75,14 @@ def screen_uploaded_resumes(
 
         resume_index = names.index(result["Resume"])
         redacted_text = redact_resume(texts[resume_index])
-        resume_hash = resume_hashes[result["Resume"]]
-        pregenerated = demo_candidates_by_hash.get(resume_hash)
         must_haves = requirements.must_have_skills if requirements else []
-        used_pregenerated_analysis = demo_mode or demo_fallback_all_candidates
-        if used_pregenerated_analysis:
-            analysis = _demo_candidate_analysis(pregenerated, redacted_text)
-            if analysis is not None:
-                result["AI Analysis Source"] = (
-                    "Pre-generated demo analysis"
-                    if demo_mode
-                    else "Pre-generated demo fallback"
-                )
-        else:
-            try:
-                analysis = llm_client.generate_json(
-                    candidate_analysis_prompt(job_description, redacted_text, must_haves),
-                    CandidateAnalysis,
-                )
-            except Exception:
-                analysis = None
-            if analysis is None and pregenerated is not None and is_demo_set:
-                analysis = _demo_candidate_analysis(pregenerated, redacted_text)
-                if analysis is not None:
-                    result["AI Analysis Source"] = "Pre-generated demo fallback"
-                    used_pregenerated_analysis = True
+        try:
+            analysis = llm_client.generate_json(
+                candidate_analysis_prompt(job_description, redacted_text, must_haves),
+                CandidateAnalysis,
+            )
+        except Exception:
+            analysis = None
         if analysis is None:
             result["AI Explanation Warning"] = "AI explanation unavailable."
         else:
@@ -152,64 +99,18 @@ def screen_uploaded_resumes(
         )
         if not gaps:
             gaps = ["No specific must-have gap was detected; clarify depth of experience in a relevant skill."]
-        if used_pregenerated_analysis:
-            questions = _demo_interview_questions(pregenerated)
-            if questions is not None:
-                result["Interview Questions Source"] = (
-                    "Pre-generated demo analysis"
-                    if demo_mode
-                    else "Pre-generated demo fallback"
-                )
-        else:
-            try:
-                questions = llm_client.generate_json(
-                    interview_questions_prompt(job_description, redacted_text, gaps),
-                    InterviewQuestions,
-                )
-            except Exception:
-                questions = None
-            if questions is None and pregenerated is not None and is_demo_set:
-                questions = _demo_interview_questions(pregenerated)
-                if questions is not None:
-                    result["Interview Questions Source"] = "Pre-generated demo fallback"
+        try:
+            questions = llm_client.generate_json(
+                interview_questions_prompt(job_description, redacted_text, gaps),
+                InterviewQuestions,
+            )
+        except Exception:
+            questions = None
         if questions is None:
             result["Interview Questions Warning"] = "Interview questions unavailable."
         else:
             result["Interview Questions"] = questions.model_dump()
     return results
-
-
-def _load_demo_bundle() -> dict | None:
-    """Load the checked-in offline analysis bundle when it is available."""
-    bundle_path = Path(__file__).resolve().parents[1] / "sample_resumes" / "demo_analysis.json"
-    try:
-        return json.loads(bundle_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-
-
-def _demo_candidate_analysis(payload: dict | None, resume_text: str):
-    """Validate pre-generated analysis and verify its evidence before use."""
-    if not payload:
-        return None
-    try:
-        analysis = CandidateAnalysis.model_validate(payload["analysis"])
-    except (KeyError, ValueError):
-        return None
-    analysis.evidence_snippets = verify_evidence_snippets(
-        analysis.evidence_snippets, resume_text
-    )
-    return analysis
-
-
-def _demo_interview_questions(payload: dict | None):
-    """Validate stored interview questions before displaying them."""
-    if not payload:
-        return None
-    try:
-        return InterviewQuestions.model_validate(payload["interview_questions"])
-    except (KeyError, ValueError):
-        return None
 
 
 def validate_uploads(uploaded_resumes: Sequence[tuple[str, bytes]]) -> None:

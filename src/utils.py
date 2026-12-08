@@ -3,6 +3,7 @@ from src.extractor import extract_text_from_pdf, extract_text_from_docx
 from src.processor import clean_text
 
 def load_resumes(folder):
+    """Load supported resume files from a folder, skipping unreadable files."""
     names, texts = [], []
 
     if not os.path.exists(folder):
