@@ -208,7 +208,7 @@ if page == "Dashboard":
     )
 
     # -------- TOP --------
-    st.subheader(f"🏆 Top {SHORTLIST_SIZE} Candidates")
+    st.subheader("🏆 Top Candidates")
     top_candidates = df[df["Decision"] == "Shortlisted"].head(SHORTLIST_SIZE)
     if top_candidates.empty:
         st.caption("No candidate met the minimum score.")
