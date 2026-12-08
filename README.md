@@ -1,18 +1,23 @@
-# Automated Resume Screening System
+# AI-Powered Resume Screening System (GenAI + NLP)
 
-A local recruiter-assistance app that ranks PDF and DOCX resumes against a job description. It combines text similarity, skill matches, experience signals, and optional structured LLM analysis.
+This AI-powered system ranks PDF and DOCX resumes against a job description using TF-IDF, semantic embeddings, skill matching, and experience scoring. Its GenAI layer uses an LLM API with prompt engineering to extract job requirements, summarize top candidates, and generate interview questions.
 
 ## Features
 
-- Hybrid resume ranking with TF-IDF, semantic embeddings, skills, experience, and resume sections.
-- Optional structured job-description understanding and candidate analysis.
+- AI-driven ranking with TF-IDF, semantic embeddings, skill matching, experience scoring, and resume-section signals.
+- GenAI analysis extracts structured job requirements and summarizes shortlisted candidates.
+- Prompt engineering provides system-level and task-specific instructions for each LLM request.
+- Structured JSON outputs are validated with Pydantic schemas.
 - Top-five candidate summaries, skill gaps, evidence excerpts, and tailored interview questions.
 - Shortlisting requires a minimum score and is capped at five; lower-scoring candidates remain visible.
-- Common resume identifiers are redacted before shortlisted resumes are sent to the configured LLM.
+- PII redaction removes common personal details before shortlisted resumes are sent to the configured LLM.
+- Hallucination reduction through evidence verification: candidate evidence excerpts must match the redacted resume text.
 - Streamlit dashboard, FastAPI endpoints, and CSV export.
-- Ranking continues with warnings if embeddings or LLM calls are unavailable.
+- Ranking falls back to TF-IDF if embeddings are unavailable; baseline results remain available if the LLM is unavailable.
 
 See [How it works](docs/HOW_IT_WORKS.md) for the pipeline, score formula, and interview-prep questions.
+
+**Tech stack:** Python, FastAPI, Streamlit, scikit-learn, Sentence-Transformers, Gemini LLM API, Pydantic, pytest.
 
 ## Architecture
 
@@ -42,7 +47,7 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Set `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` in `.env` to enable live LLM analysis. `MIN_SCORE` defaults to `0.35` and controls the fixed minimum score for shortlisting. For local embeddings, use `EMBEDDING_BACKEND=local` and set `EMBEDDING_MODEL=all-MiniLM-L6-v2`; the model downloads on first use. Alternatively set `EMBEDDING_BACKEND=api` and configure an available embedding model. If an embedding backend fails, the app falls back to TF-IDF similarity.
+Set `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` in `.env` to enable live LLM analysis. `MIN_SCORE` defaults to `0.65` and controls the fixed minimum score for shortlisting. For local embeddings, use `EMBEDDING_BACKEND=local` and set `EMBEDDING_MODEL=all-MiniLM-L6-v2`; the model downloads on first use. Alternatively set `EMBEDDING_BACKEND=api` and configure an available embedding model. If an embedding backend fails, the app falls back to TF-IDF similarity.
 
 Keep `.env` private; it is ignored by Git. Configuration can also be provided through Streamlit secrets.
 

@@ -158,7 +158,7 @@ def test_weak_best_of_four_stays_below_cutoff_and_keeps_same_score_alone():
         return np.array([[0.1 if "Python" in text else 0.02] for text in candidate_texts])
 
     with (
-        patch("src.scorer.MIN_SCORE", 0.35),
+        patch("src.scorer.MIN_SCORE", 0.65),
         patch("src.scorer.embedding_similarity", side_effect=embedding_scores),
     ):
         alone = score_resumes(["weak.pdf"], [resumes[0]], jd)
@@ -166,7 +166,7 @@ def test_weak_best_of_four_stays_below_cutoff_and_keeps_same_score_alone():
 
     weak_result = next(result for result in batch if result["Resume"] == "resume_0.pdf")
     assert batch[0]["Resume"] == "resume_0.pdf"
-    assert weak_result["Score"] < 0.35
+    assert weak_result["Score"] < 0.65
     assert weak_result["Decision"] == "Below minimum score"
     assert weak_result["Score"] == alone[0]["Score"]
 
@@ -178,7 +178,7 @@ def test_strong_resume_above_cutoff_is_shortlisted():
         "statistics. Projects and education include analytics work."
     )
     with (
-        patch("src.scorer.MIN_SCORE", 0.35),
+        patch("src.scorer.MIN_SCORE", 0.65),
         patch("src.scorer.embedding_similarity", return_value=np.array([[0.5]])),
     ):
         results = score_resumes(
@@ -186,7 +186,7 @@ def test_strong_resume_above_cutoff_is_shortlisted():
             "Python SQL pandas machine learning statistics",
         )
 
-    assert results[0]["Score"] >= 0.35
+    assert results[0]["Score"] >= 0.65
     assert results[0]["Decision"] == "Shortlisted"
 
 
@@ -194,7 +194,7 @@ def test_no_qualifying_resumes_produces_empty_shortlist():
     """Return no shortlisted candidate when every fixed score misses the cutoff."""
     resumes = ["Retail sales." for _ in range(4)]
     with (
-        patch("src.scorer.MIN_SCORE", 0.35),
+        patch("src.scorer.MIN_SCORE", 0.65),
         patch("src.scorer.embedding_similarity", return_value=np.zeros((4, 1))),
     ):
         results = score_resumes(

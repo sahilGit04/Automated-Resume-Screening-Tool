@@ -2,7 +2,7 @@
 
 ## Project in five sentences
 
-This project reads PDF or DOCX resumes and compares them with a job description. It combines word-based similarity, semantic similarity, skill matches, experience, and resume-section signals into a ranking. If enabled, an LLM extracts job requirements and writes structured analysis for the top five candidates. Resume text is redacted before it is sent for candidate analysis, and quoted evidence is checked against the redacted text. The dashboard displays results for a recruiter to review; the score is a screening aid, not a hiring decision.
+This AI-powered project reads PDF or DOCX resumes and ranks them against a job description using TF-IDF, semantic embeddings, skill matching, and experience scoring. Its GenAI layer uses an LLM API to extract job requirements and, for shortlisted candidates, provide summaries and interview questions. Prompt engineering here means the system prompt plus the task prompts in `src/prompts.py`, which guide the LLM's job-understanding, candidate-analysis, and interview-question requests. Resume text is redacted before it is sent for candidate analysis, and quoted evidence is checked against the redacted text. The dashboard displays results for a recruiter to review; the score is a screening aid, not a hiring decision.
 
 ## Pipeline
 
@@ -49,7 +49,7 @@ This project reads PDF or DOCX resumes and compares them with a job description.
 
 **Hybrid score:** The code first scales TF-IDF by `2.5` and embedding similarity by `1.7`, each capped at `1.0`. Similarity contributes `30%` of the score, split equally between TF-IDF and embeddings; skill match contributes `30%`, experience `15%`, section signals `10%`, and similarity consistency `10%`. A `0.15` penalty applies when more than 60% of detected job skills are missing. Must-have skills have weight multiplier `2.0`, nice-to-have skills `0.75`, and other skills `1.0`, before phrase-length and job-description-frequency boosts.
 
-**Minimum shortlist score:** The final score is the weighted score without batch normalization, and TF-IDF is calculated per resume/JD pair, so adding other candidates does not change a resume's score. `MIN_SCORE` defaults to `0.35`; in the four retained manual test resumes, the weak profile scored `0.323` while the others scored `0.712` or higher, so this cutoff filters that weak example and retains the stronger ones.
+**Minimum shortlist score:** The final score is the weighted score without batch normalization, and TF-IDF is calculated per resume/JD pair, so adding other candidates does not change a resume's score. `MIN_SCORE` defaults to `0.65`; in the four retained manual test resumes, the weak profile scored `0.323` while the other three scored `0.712` or higher, so this cutoff filters that weak example and retains the stronger ones.
 
 **Why the LLM sees only the top five:** Ranking all resumes does not require an LLM. Candidate summaries and questions need additional calls, so limiting those calls to the shortlist reduces latency and API usage. The value comes from `SHORTLIST_SIZE = 5` in `src/scorer.py` for the UI default.
 

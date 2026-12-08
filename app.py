@@ -8,7 +8,7 @@ from src.cooldown import reserve_ai_run
 from src.client import run_screening
 from src.scorer import MIN_SCORE, SHORTLIST_SIZE
 
-st.set_page_config(page_title="Automated Resume Screening", layout="wide")
+st.set_page_config(page_title="AI-Powered Resume Screening System", layout="wide")
 
 
 def _export_field(value, key):
@@ -133,7 +133,7 @@ if not use_ai:
 
 if page == "Dashboard":
 
-    st.title("📊 Automated Resume Screening")
+    st.title("AI-Powered Resume Screening System")
 
     if st.session_state.results is None:
         st.info("Upload resumes and run screening from sidebar")

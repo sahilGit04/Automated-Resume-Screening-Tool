@@ -9,7 +9,7 @@ from src.processor import extract_skills, extract_experience, normalize_skill
 from src.schemas import JDRequirements
 
 SHORTLIST_SIZE = 5
-MIN_SCORE = float(get_setting("MIN_SCORE", "0.35"))
+MIN_SCORE = float(get_setting("MIN_SCORE", "0.65"))
 
 
 # -------- TF-IDF --------

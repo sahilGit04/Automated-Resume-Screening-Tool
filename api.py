@@ -3,7 +3,10 @@ from src.scorer import SHORTLIST_SIZE
 from src.schemas import HealthResponse, ScreeningRequest, ScreeningResponse
 from src.service import screen_uploaded_resumes, upload_limits, validate_uploads
 
-app = FastAPI()
+app = FastAPI(
+    title="AI-Powered Resume Screening System",
+    description="API for AI-powered resume screening with NLP and GenAI analysis.",
+)
 
 @app.get("/health", response_model=HealthResponse)
 async def health_check():

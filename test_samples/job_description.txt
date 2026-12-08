@@ -1,0 +1,17 @@
+Data Analyst
+
+Role overview
+We are seeking a Data Analyst with at least 2 years of experience and strong skills in Python, SQL, machine learning, data analysis, statistics, pandas, and NumPy. Experience with Excel and Power BI is a plus.
+
+Key responsibilities
+- Clean, validate, and analyze structured datasets using Python and SQL.
+- Apply statistical and machine learning methods to identify trends and support decisions.
+- Build clear visualizations and Power BI dashboards for business teams.
+- Explain findings, limitations, and recommendations to technical and nontechnical partners.
+- Document analyses and collaborate with engineering and product teams.
+
+Must-have skills
+Python, SQL, machine learning, data analysis, statistics, pandas, NumPy.
+
+Nice-to-have skills
+Excel, Power BI, Tableau, communication skills.
