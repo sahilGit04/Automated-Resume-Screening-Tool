@@ -91,15 +91,14 @@ Tests use inline text and mocked LLM, embedding, and HTTP calls; they need no re
 ### Dashboard
 
 ![Dashboard](images/dashboard.png)
+![Dashboard](images/dashboard2.png)
 
-### Candidate insights
+### Candidate ai insights
 
-![Candidate insights](images/cand_insights.png)
+![Candidate ai insights](images/ai_insights.png)
 
-### Score distribution
+### generalized questions
 
-![Score distribution](images/distribution.png)
+![candidate based questions](images/generated_questions.png)
 
-## Live demo
 
-**Live demo:** [Add the live demo URL here](#live-demo)
